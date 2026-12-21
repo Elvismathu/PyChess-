@@ -1,6 +1,6 @@
 [project]
 name = "pychess-studio"
-version = "5.0.0"
+version = "5.1.0"
 description = "Cross-platform chess studio"
 requires-python = ">=3.10"
 dependencies = ["flet==0.28.3", "python-chess==1.999", "httpx==0.28.1"]
@@ -13,7 +13,7 @@ copyright = "Copyright 2026 PyChess Development Team"
 
 [tool.flet.app]
 path = "."
-exclude = ["legacy", "tests", "backend", ".venv", "build", ".pytest_cache", ".github", ".git"]
+exclude = ["legacy", "tests", "backend", ".venv", "build", ".pytest_cache", ".github", ".git", "tools", "docs"]
 
 [tool.flet.android.permission]
 "android.permission.INTERNET" = true

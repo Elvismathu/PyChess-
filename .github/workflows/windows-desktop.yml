@@ -35,7 +35,7 @@ jobs:
         run: flutter config --enable-windows-desktop
 
       - name: Build Windows application
-        run: flet build windows --project pychess_studio --build-version 5.0.0 --build-number ${{ github.run_number }} --no-rich-output
+        run: flet build windows --project pychess_studio --build-version 5.1.0 --build-number ${{ github.run_number }} --no-rich-output
 
       - name: Verify executable exists
         shell: pwsh

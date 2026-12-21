@@ -8,101 +8,149 @@ from .game import ChessGame
 from .ai import analyze, LEVELS
 from .online import RoomClient
 from .puzzles import PUZZLES, solves
+from .presentation import layout_metrics, capture_counts, piece_path, history_rows
 
 def txt(value,size=14,color=TEXT,bold=False,**kwargs):
     return ft.Text(value,size=size,color=color,weight=ft.FontWeight.W_600 if bold else None,**kwargs)
 
 def btn(label, handler, primary=False, **kwargs):
-    return ft.ElevatedButton(label,on_click=handler,bgcolor=GREEN if primary else PANEL_ALT,
-                             color=BG if primary else TEXT,**kwargs)
+    return ft.ElevatedButton(
+        label,on_click=handler,bgcolor=GREEN if primary else PANEL_ALT,
+        color=BG if primary else TEXT,
+        style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=10),
+            padding=ft.padding.symmetric(horizontal=12,vertical=10),
+            elevation=0),**kwargs)
 
 def card(content, **kwargs):
-    return ft.Container(content=content,bgcolor=PANEL,border_radius=16,
-                        border=ft.border.all(1,"#29415B"),padding=14,**kwargs)
+    return ft.Container(content=content,bgcolor=PANEL,border_radius=14,
+                        border=ft.border.all(1,BORDER),padding=14,**kwargs)
 
 class Studio:
     def __init__(self,page,fixed_api=None):
         self.page=page; self.fixed_api=fixed_api
         self.game=ChessGame(); self.mode="Computer"; self.human=chess.WHITE
-        self.theme="Green"; self.difficulty="Medium"; self.coords=True; self.motion=True
+        self.theme="Studio"; self.piece_style="Studio 3D"
+        self.difficulty="Medium"; self.coords=True; self.motion=True
         self.flip=False; self.selection=None; self.hint=None; self.epoch=0
         self.busy=False; self.room=None; self.room_data=None; self.room_busy=False
         self.poll_task=None; self.puzzle=None; self.puzzle_done=False
         self.profile={"name":"Guest","solved":[]}; self.note=""
         self.api_url=fixed_api or API_URL
         self.cells=[]; self.rows=[]
-        self.status=txt("",15,GREEN,True)
-        self.top=txt("",16,TEXT,True); self.bottom=txt("",16,TEXT,True)
-        self.top_detail=txt("",12,MUTED); self.bottom_detail=txt("",12,MUTED)
-        self.details=txt("",13,MUTED,selectable=True)
-        self.history=ft.Column([],spacing=4,scroll=ft.ScrollMode.AUTO,height=185)
-        self.progress=ft.ProgressRing(width=17,height=17,stroke_width=2,color=CYAN,visible=False)
-        self.move_count=txt("0 plies",12,MUTED)
-        self.captured=txt("",13,MUTED)
+        self._history_key=None
+        self._capture_key=None
+        self._capture_counts={True:[],False:[]}
+        self.status=txt("",14,GREEN,True,expand=True,max_lines=2)
+        self.top=txt("",15,TEXT,True,max_lines=1,overflow=ft.TextOverflow.ELLIPSIS)
+        self.bottom=txt("",15,TEXT,True,max_lines=1,overflow=ft.TextOverflow.ELLIPSIS)
+        self.top_detail=txt("",11,MUTED,max_lines=1,overflow=ft.TextOverflow.ELLIPSIS)
+        self.bottom_detail=txt("",11,MUTED,max_lines=1,overflow=ft.TextOverflow.ELLIPSIS)
+        self.details=txt("",12,MUTED,selectable=True)
+        self.history=ft.Column([],spacing=5,scroll=ft.ScrollMode.AUTO,height=64,auto_scroll=True)
+        self.progress=ft.ProgressRing(width=17,height=17,stroke_width=2,color=GREEN,visible=False)
+        self.move_count=txt("0 plies",11,MUTED)
+        self.mode_label=txt("",12,MUTED)
+        self.top_avatar=ft.Image(src="pieces_studio/black_king.png",width=36,height=36,fit=ft.ImageFit.CONTAIN)
+        self.bottom_avatar=ft.Image(src="pieces_studio/white_king.png",width=36,height=36,fit=ft.ImageFit.CONTAIN)
+        self.top_turn=txt("",11,GREEN,True)
+        self.bottom_turn=txt("",11,GREEN,True)
+        self.top_player=self.player(self.top_avatar,self.top,self.top_detail,self.top_turn)
+        self.bottom_player=self.player(self.bottom_avatar,self.bottom,self.bottom_detail,self.bottom_turn)
         for pos in range(64):
-            img=ft.Image(src="pieces/white_pawn.png",visible=False,fit=ft.ImageFit.CONTAIN,gapless_playback=True)
-            mark=ft.Container(width=12,height=12,bgcolor="#66413229",border_radius=20,visible=False)
+            img=ft.Image(src="pieces_studio/white_pawn.png",visible=False,fit=ft.ImageFit.CONTAIN,gapless_playback=True)
+            mark=ft.Container(width=12,height=12,bgcolor="#66304439",border_radius=100,visible=False)
             coord=txt("",10,"#273C36",True)
             stack=ft.Stack([ft.Container(img,alignment=ft.alignment.center),
                             ft.Container(mark,alignment=ft.alignment.center),
                             ft.Container(coord,alignment=ft.alignment.bottom_left,padding=3)])
-            cell=ft.Container(stack,data=pos,on_click=self.on_square,bgcolor="#EAEBC8",animate=80)
+            cell=ft.Container(stack,data=pos,on_click=self.on_square,bgcolor="#D1C8B6",animate=140)
             self.cells.append((cell,img,mark,coord))
         for n in range(8):
             self.rows.append(ft.Row([self.cells[n*8+i][0] for i in range(8)],spacing=0))
-        self.board=ft.Container(ft.Column(self.rows,spacing=0),border_radius=10,
-                clip_behavior=ft.ClipBehavior.HARD_EDGE,border=ft.border.all(2,"#719CA9"),
-                shadow=ft.BoxShadow(blur_radius=22,color="#3657DCF0",spread_radius=0))
-        self.play=ft.Column([ft.Row([ft.Column([self.top,self.top_detail],spacing=2),
-                                      ft.Container(expand=True),self.progress]),
-                        self.board,ft.Row([ft.Column([self.bottom,self.bottom_detail],spacing=2),
-                                           ft.Container(expand=True),self.captured]),
-                        self.status,self.details],spacing=9)
-        self.undo_button=btn("Undo",self.undo,expand=True)
+        self.board_grid=ft.Container(ft.Column(self.rows,spacing=0),border_radius=6,
+                clip_behavior=ft.ClipBehavior.HARD_EDGE)
+        self.board=ft.Container(self.board_grid,border_radius=12,padding=7,
+                border=ft.border.all(1,"#6C7C77"),
+                gradient=ft.LinearGradient(begin=ft.alignment.top_left,end=ft.alignment.bottom_right,
+                                           colors=["#52615D","#283638","#172326"]),
+                shadow=ft.BoxShadow(blur_radius=24,color="#8010191A",offset=ft.Offset(0,9)))
+        self.status_bar=ft.Container(ft.Row([self.status,self.progress],spacing=8),
+              bgcolor=PANEL,border=ft.border.all(1,BORDER),border_radius=10,padding=10)
+        self.play=ft.Column([self.status_bar,self.top_player,self.board,self.bottom_player],spacing=8)
+        self.undo_button=btn("Undo",self.undo,expand=True,icon=ft.Icons.UNDO)
+        self.flip_button=btn("Flip",self.flip_board,expand=True,icon=ft.Icons.SWAP_VERT)
         self.claim_button=btn("Claim draw",self.claim,expand=True)
         self.resign_button=btn("Resign",self.resign,expand=True)
-        self.hint_button=btn("Analyze / hint",self.analysis)
+        self.hint_button=btn("Analyze / hint",self.analysis,icon=ft.Icons.TIPS_AND_UPDATES_OUTLINED)
         self.leave_button=btn("Leave room",self.leave,visible=False)
         self.controls=card(ft.Column([
-            txt("MATCH",12,CYAN,True),
-            btn("New game",self.new_dialog,True),
-            ft.Row([self.undo_button,btn("Flip board",self.flip_board,expand=True)]),
-            ft.Row([self.claim_button,self.resign_button]),self.hint_button,self.leave_button,
-            ft.Divider(color="#29415B"),ft.Row([txt("MOVE HISTORY",12,CYAN,True),
-                                               ft.Container(expand=True),self.move_count]),
-            self.history,btn("Export PGN",self.copy_pgn),btn("Import PGN",self.import_dialog),
-        ],spacing=10))
-        self.nav=ft.Row([btn("Online",self.online_dialog),btn("Academy",self.academy),
-                         btn("Profile",self.profile_dialog),btn("Settings",self.settings_dialog)],wrap=True,spacing=6)
-        self.header=ft.Row([ft.Container(ft.Row([txt("♞",38,CYAN,True),
-                   ft.Column([txt("PyChess Studio",22,TEXT,True),txt("Python edition · v5",11,MUTED)],spacing=0)],spacing=9)),
-                   self.nav],wrap=True,alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
+            ft.Row([txt("Match",19,TEXT,True),ft.Container(expand=True),self.mode_label]),
+            self.details,
+            btn("New game",self.new_dialog,True,icon=ft.Icons.ADD_ROUNDED),
+            ft.Row([self.undo_button,self.flip_button],spacing=8),
+            self.hint_button,self.leave_button,
+            ft.Divider(color=BORDER,height=12),
+            ft.Row([txt("Move history",15,TEXT,True),ft.Container(expand=True),self.move_count]),
+            ft.Row([txt("MOVE",10,MUTED,width=36),txt("WHITE",10,MUTED,expand=True),txt("BLACK",10,MUTED,expand=True)]),
+            self.history,
+            ft.Divider(color=BORDER,height=12),
+            ft.Row([self.claim_button,self.resign_button],spacing=8),
+            ft.Row([btn("Import PGN",self.import_dialog,expand=True),
+                    btn("Export PGN",self.copy_pgn,expand=True)],spacing=8),
+        ],spacing=10,horizontal_alignment=ft.CrossAxisAlignment.STRETCH))
+        self.nav_buttons=[ft.TextButton(label,on_click=handler,style=ft.ButtonStyle(
+              color=TEXT,bgcolor=PANEL_ALT,shape=ft.RoundedRectangleBorder(radius=9),
+              padding=ft.padding.symmetric(horizontal=6,vertical=10)))
+              for label,handler in [("Online",self.online_dialog),("Academy",self.academy),
+              ("Profile",self.profile_dialog),("Settings",self.settings_dialog)]]
+        self.nav=ft.Row(self.nav_buttons,spacing=6,alignment=ft.MainAxisAlignment.END)
+        self.brand=ft.Row([ft.Container(ft.Image(src="pieces_studio/white_knight.png",width=41,height=41,
+                    fit=ft.ImageFit.CONTAIN),bgcolor=PANEL,border=ft.border.all(1,BORDER),border_radius=12,padding=2),
+                   ft.Column([txt("PyChess Studio",23,TEXT,True),txt("Chess • Play & practice",11,MUTED)],spacing=0)],spacing=10)
+        self.header=ft.Container()
         self.content=ft.Column([],spacing=14)
-        self.wide_layout=None
-        self.root=ft.Column([self.header,ft.Divider(color="#29415B"),self.content],spacing=12,
+        self.wide_layout=None;self.header_wide=None
+        self.root=ft.Column([self.header,ft.Divider(color=BORDER,height=8),self.content],spacing=12,
                             horizontal_alignment=ft.CrossAxisAlignment.CENTER)
+
+    def player(self,avatar,name,detail,turn):
+        return ft.Container(ft.Row([ft.Container(avatar,bgcolor=BG,border_radius=10,width=44,height=44,
+                    alignment=ft.alignment.center),
+                    ft.Column([name,detail],spacing=2,expand=True),turn],spacing=10,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                    padding=ft.padding.symmetric(horizontal=10,vertical=6),border_radius=10,
+                    bgcolor=PANEL,border=ft.border.all(1,BORDER))
+
     def layout(self):
-        width=max(240,(self.page.width or 1050)-32)
-        wide=width>=780
-        size=int(min(620,width-310 if wide else width-4))
-        if wide and self.page.height: size=min(size,max(336,int(self.page.height)-220))
-        size=max(200,(size//8)*8)
-        self.board.width=size+4; self.board.height=size+4
-        self.play.width=size+4
-        self.controls.width=280 if wide else size+4
+        size,panel_width,wide=layout_metrics(self.page.width,self.page.height)
+        frame_size=size+16
+        self.board.width=self.board.height=frame_size
+        self.board_grid.width=self.board_grid.height=size
+        self.play.width=frame_size
+        self.controls.width=panel_width
+        available=max(220,int(self.page.width or 1050)-32)
+        self.header.width=min(available,frame_size+panel_width+20) if wide else frame_size
+        self.root.width=available
         for cell,img,mark,coord in self.cells:
             cell.width=cell.height=size/8
-            img.width=img.height=size/8*.83
-            mark.width=mark.height=max(8,size/8*.22)
+            img.width=img.height=size/8*.95
+            coord.size=10 if size>=480 else 8
+        if self.header_wide!=wide:
+            for button in self.nav_buttons:button.expand=not wide
+            self.header.content=ft.Row([self.brand,self.nav],alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                 vertical_alignment=ft.CrossAxisAlignment.CENTER) if wide else ft.Column([self.brand,self.nav],spacing=10)
+            self.header_wide=wide
         if self.wide_layout != wide:
-            self.content.controls=[ft.Row([self.play,self.controls],spacing=18,
+            self.content.controls=[ft.Row([self.play,self.controls],spacing=20,
                 vertical_alignment=ft.CrossAxisAlignment.START,alignment=ft.MainAxisAlignment.CENTER)
                 if wide else ft.Column([self.play,self.controls],spacing=12,
                     horizontal_alignment=ft.CrossAxisAlignment.CENTER)]
             self.wide_layout=wide
+
     def refresh(self):
         b=self.game.board; light,dark=THEMES[self.theme]
-        moves=list(b.legal_moves) if not self.game.result() else []
+        result=self.game.result()
+        moves=list(b.legal_moves) if not result else []
         targets={m.to_square for m in moves if m.from_square==self.selection}
         last=b.peek() if b.move_stack else None
         checked=b.king(b.turn) if b.is_check() else None
@@ -110,57 +158,87 @@ class Studio:
             sq=chess.square(pos%8,7-pos//8) if not self.flip else chess.square(7-pos%8,pos//8)
             p=b.piece_at(sq); islight=(chess.square_rank(sq)+chess.square_file(sq))%2==1
             bg=light if islight else dark
-            if last and sq in (last.from_square,last.to_square): bg="#A5B65E"
-            if self.hint and sq in (self.hint.from_square,self.hint.to_square): bg="#68BFC6"
+            if last and sq in (last.from_square,last.to_square): bg="#B3BE86"
+            if self.hint and sq in (self.hint.from_square,self.hint.to_square): bg="#8CC1C9"
             if sq==checked: bg="#DB756C"
             if sq==self.selection: bg="#E6C54F"
-            cell.bgcolor=bg; cell.animate=80 if self.motion else 0
+            cell.bgcolor=bg; cell.animate=140 if self.motion else 0
             cell.tooltip=chess.square_name(sq)+(f" · {'White' if p.color else 'Black'} {chess.piece_name(p.piece_type)}" if p else "")
             img.visible=bool(p)
-            if p: img.src=f"pieces/{'white' if p.color else 'black'}_{chess.piece_name(p.piece_type)}.png"
+            if p: img.src=piece_path(p,self.piece_style)
             mark.visible=sq in targets
-            coord.value=chess.square_name(sq) if self.coords and (pos%8==0 or pos>=56) else ""
-            coord.color="#142C38" if islight else "#F6F8FA"
+            sz=cell.width or 40
+            # Captures use a surrounding ring; quiet moves use a center dot.
+            mark.width=mark.height=sz*.83 if p else max(8,sz*.19)
+            mark.bgcolor=None if p else "#7840503D"
+            mark.border=ft.border.all(max(2,sz*.045),"#B33A5142") if p else None
+            file_label=chess.FILE_NAMES[chess.square_file(sq)]
+            rank_label=chess.RANK_NAMES[chess.square_rank(sq)]
+            coord.value=((file_label+rank_label if pos==56 else rank_label if pos%8==0 else file_label)
+                         if self.coords and (pos%8==0 or pos>=56) else "")
+            coord.color="#4D463A" if islight or bg in ("#E6C54F","#B3BE86","#8CC1C9","#DB756C") else "#F7F4EC"
         names={"w":"White","b":"Black"}
         if self.mode=="Computer": names={"w":self.profile["name"] if self.human else "Computer","b":"Computer" if self.human else self.profile["name"]}
         if self.room_data: names=self.room_data["names"]
         if self.puzzle: names={"w":"White · practice","b":"Black · practice"}
         bottom="b" if self.flip else "w"; top="w" if self.flip else "b"
-        self.top.value=names[top];self.bottom.value=names[bottom]
-        self.top_detail.value=("White" if top=="w" else "Black")+(" · to move" if (b.turn==(top=="w") and not self.game.result()) else "")
-        self.bottom_detail.value=("White" if bottom=="w" else "Black")+(" · to move" if (b.turn==(bottom=="w") and not self.game.result()) else "")
+        history_key=(b.root().fen(),tuple(b.move_stack))
+        if history_key!=self._capture_key:
+            self._capture_counts=capture_counts(b);self._capture_key=history_key
+        for side,name,detail,turn,avatar,player in [
+            (top,self.top,self.top_detail,self.top_turn,self.top_avatar,self.top_player),
+            (bottom,self.bottom,self.bottom_detail,self.bottom_turn,self.bottom_avatar,self.bottom_player)]:
+            white=side=="w"; active=b.turn==white and not result
+            name.value=names[side]
+            n=len(self._capture_counts[white])
+            detail.value=("White" if white else "Black")+f" · {n} captured"
+            turn.value="TO MOVE" if active else ""
+            avatar.src=piece_path(chess.Piece(chess.KING,white),self.piece_style)
+            player.border=ft.border.all(1,GREEN if active else BORDER)
         self.status.value="Computer thinking…" if self.busy else self.game.status()
         if self.puzzle: self.status.value=("Puzzle solved!" if self.puzzle_done else self.puzzle[0]+" · Mate in one")
         if self.room_data and not self.room_data["ready"]: self.status.value="Waiting for opponent"
-        self.status.color=CYAN if self.game.result() or self.puzzle_done else GREEN
+        self.status.color=DANGER if checked is not None and not result else CYAN if result or self.puzzle_done else GREEN
         self.progress.visible=self.busy or self.room_busy
+        self.mode_label.value={"Computer":"vs AI","Local two-player":"Local","Practice":"Practice","Online":"Online"}.get(self.mode,self.mode)
         self.details.value=(f"Room {self.room.code} · You are {'White' if self.room_data['side']=='w' else 'Black'}" if self.room and self.room_data else
-                            ("Local AI · "+self.difficulty if self.mode=="Computer" else "Local two-player" if not self.puzzle else "Chess academy"))
+                            (self.difficulty+" difficulty" if self.mode=="Computer" else "Two players, one device" if not self.puzzle else "Mate in one"))
         if self.note: self.details.value+="\n"+self.note
         self.undo_button.disabled=bool(self.room or self.puzzle or not b.move_stack)
-        self.claim_button.disabled=bool(self.puzzle or self.game.result() or self.busy or self.room_busy or not b.can_claim_draw() or
+        self.claim_button.disabled=bool(self.puzzle or result or self.busy or self.room_busy or not b.can_claim_draw() or
                                         (self.room_data and self.room_data["side"]!=("w" if b.turn else "b")))
-        self.resign_button.disabled=bool(self.puzzle or self.game.result() or self.room_busy or (self.room_data and not self.room_data["ready"]))
-        self.hint_button.disabled=bool(self.room or self.busy or self.game.result() or self.puzzle)
+        self.resign_button.disabled=bool(self.puzzle or result or self.room_busy or (self.room_data and not self.room_data["ready"]))
+        self.hint_button.disabled=bool(self.room or self.busy or result or self.puzzle)
         self.leave_button.visible=bool(self.room)
         self.move_count.value=f"{len(self.game.history)} plies"
-        self.history.controls=[ft.Row([txt(f"{i//2+1}.",12,MUTED,width=28),
-               txt(self.game.history[i],14,TEXT,True,width=65),txt(self.game.history[i+1] if i+1<len(self.game.history) else "",14,TEXT)])
-               for i in range(0,len(self.game.history),2)]
+        hkey=(b.root().fen(),tuple(self.game.history))
+        if hkey!=self._history_key:
+            self._history_key=hkey
+            entries=history_rows(b,self.game.history)
+            self.history.height=min(180,max(62,32*len(entries)))
+            self.history.controls=[ft.Container(ft.Row([
+                txt(f"{number}.",12,MUTED,width=36),
+                txt(white,14,TEXT,True,expand=True),
+                txt(black,14,TEXT,expand=True)],
+                spacing=4),bgcolor=PANEL_ALT if i%2==0 else PANEL,
+                padding=ft.padding.symmetric(horizontal=6,vertical=5),border_radius=6)
+                for i,(number,white,black) in enumerate(entries)]
+            if not entries:self.history.controls=[txt("Moves will appear here.",12,MUTED)]
         self.page.update()
     def invalidate(self):
         self.epoch+=1; self.busy=False; self.selection=None; self.hint=None
     async def persist(self):
         try:
             await self.page.client_storage.set_async("pychess.v5.prefs",json.dumps(
-                {"theme":self.theme,"difficulty":self.difficulty,"coords":self.coords,"motion":self.motion,
+                {"theme":self.theme,"piece_style":self.piece_style,"difficulty":self.difficulty,"coords":self.coords,"motion":self.motion,
                  "profile":self.profile,"api_url":self.api_url if not self.fixed_api else ""}))
         except Exception: pass
     async def load(self):
         try:
             raw=await self.page.client_storage.get_async("pychess.v5.prefs")
             if raw:
-                d=json.loads(raw); self.theme=d.get("theme") if d.get("theme") in THEMES else "Green"
+                d=json.loads(raw); self.theme=d.get("theme") if d.get("theme") in THEMES else "Studio"
+                self.piece_style=d.get("piece_style") if d.get("piece_style") in ("Studio 3D","Classic") else "Studio 3D"
                 self.difficulty=d.get("difficulty") if d.get("difficulty") in LEVELS else "Medium"
                 self.coords=bool(d.get("coords",True)); self.motion=bool(d.get("motion",True))
                 if isinstance(d.get("profile"),dict): self.profile.update(d["profile"])
@@ -169,7 +247,7 @@ class Studio:
         except Exception: pass
     def dialog(self,title,controls,actions=None):
         d=ft.AlertDialog(modal=True,title=txt(title,21,TEXT,True),
-             content=ft.Container(ft.Column(controls,spacing=12,tight=True,scroll=ft.ScrollMode.AUTO),width=340),
+             content=ft.Container(ft.Column(controls,spacing=12,tight=True,scroll=ft.ScrollMode.AUTO),width=min(340,max(200,(self.page.width or 400)-80))),
              bgcolor=PANEL,scrollable=True)
         async def close(e): self.page.close(d)
         d.actions=actions or [ft.TextButton("Close",on_click=close)]
@@ -286,9 +364,10 @@ class Studio:
         theme=ft.Dropdown(label="Board theme",value=self.theme,options=[ft.dropdown.Option(x) for x in THEMES])
         coords=ft.Checkbox(label="Show coordinates",value=self.coords)
         motion=ft.Checkbox(label="Animate square highlights",value=self.motion)
-        d=self.dialog("Appearance",[theme,coords,motion])
+        pieces=ft.Dropdown(label="Piece style",value=self.piece_style,options=[ft.dropdown.Option(x) for x in ("Studio 3D","Classic")])
+        d=self.dialog("Appearance",[theme,pieces,coords,motion])
         async def save(ev):
-            self.theme=theme.value;self.coords=coords.value;self.motion=motion.value;self.page.close(d);self.refresh();await self.persist()
+            self.theme=theme.value;self.piece_style=pieces.value;self.coords=coords.value;self.motion=motion.value;self.page.close(d);self.refresh();await self.persist()
         d.actions.append(btn("Apply",save,True));self.page.update()
     async def copy_pgn(self,e):
         self.dialog("Game PGN",[ft.TextField(value=self.game.pgn(),multiline=True,read_only=True,min_lines=6,max_lines=12,label="Select and copy")])
@@ -373,6 +452,7 @@ class Studio:
     async def start(self):
         p=self.page;p.title=f"{APP_NAME} {VERSION}";p.theme_mode=ft.ThemeMode.DARK
         p.bgcolor=BG;p.padding=16;p.scroll=ft.ScrollMode.AUTO
+        p.theme=ft.Theme(color_scheme_seed=GREEN,use_material3=True)
         p.on_resized=self.resize;p.on_disconnect=self.disconnect;p.on_connect=self.reconnect
         self.layout(); p.add(self.root);self.refresh()
         p.run_task(self.load)
