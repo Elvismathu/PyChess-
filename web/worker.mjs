@@ -1,0 +1,6 @@
+import {legal,apply,check,status} from './engine.mjs';
+const val={p:100,n:320,b:330,r:500,q:900,k:0};
+function evaluate(s){let v=0;for(let i=0;i<64;i++){let p=s.board[i];if(!p)continue;let t=p.toLowerCase(),w=p===p.toUpperCase(),r=i>>3,c=i%8;let center=7-Math.abs(3.5-r)-Math.abs(3.5-c);let bonus=t==='p'?(w?6-r:r-1)*9:t==='n'||t==='b'?center*7:0;v+=(w?1:-1)*(val[t]+bonus);}return v;}
+self.onmessage=({data})=>{let {state,level=2}=data;let moves=legal(state);if(!moves.length){self.postMessage(null);return;}let sign=state.turn==='w'?1:-1;let deadline=performance.now()+[0,150,400,900,1800][level];let best=moves[0],nodes=0;
+ function search(s,d,a,b,ply){nodes++;if(performance.now()>deadline)throw 'timeout';let ms=legal(s);if(!ms.length)return check(s)?-100000+ply:0;if(s.half>=150)return 0;if(!d)return (s.turn==='w'?1:-1)*evaluate(s);ms.sort((x,y)=>(s.board[y.to]?1:0)-(s.board[x.to]?1:0));let v=-Infinity;for(let m of ms){let z=-search(apply(s,m),d-1,-b,-a,ply+1);v=Math.max(v,z);a=Math.max(a,z);if(a>=b)break;}return v;}
+ for(let d=1;d<=level+1;d++){try{let score=-Infinity,chosen=best;let ordered=[best,...moves.filter(m=>m!==best)];for(let m of ordered){let v=-search(apply(state,m),d-1,-Infinity,-score,1);if(v>score){score=v;chosen=m;}}best=chosen;}catch(e){break;}}self.postMessage(best);};

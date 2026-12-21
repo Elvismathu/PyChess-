@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {initial,legal,apply,status,key,notation,square} from '../web/engine.mjs';
+function perft(s,d){return d===0?1:legal(s).reduce((n,m)=>n+perft(apply(s,m),d-1),0);}
+function play(s,a,b,p){let m=legal(s).find(m=>square(m.from)===a&&square(m.to)===b&&(!p||m.promotion===p));assert.ok(m,`${a}-${b}`);return apply(s,m);}
+test('initial position perft depths 1-3',()=>{let s=initial();assert.equal(perft(s,1),20);assert.equal(perft(s,2),400);assert.equal(perft(s,3),8902);});
+test('fool mate',()=>{let s=initial();for(let [a,b] of [['f2','f3'],['e7','e5'],['g2','g4'],['d8','h4']])s=play(s,a,b);assert.equal(status(s).result,'Checkmate');assert.equal(status(s).winner,'b');});
+test('en passant',()=>{let s=initial();for(let [a,b] of [['e2','e4'],['a7','a6'],['e4','e5'],['d7','d5']])s=play(s,a,b);let m=legal(s).find(m=>square(m.from)==='e5'&&square(m.to)==='d6');assert.ok(m.ep);s=apply(s,m);assert.equal(s.board[27],null);});
+test('castling moves rook and removes rights',()=>{let s=initial();for(let [a,b] of [['e2','e4'],['e7','e5'],['g1','f3'],['b8','c6'],['f1','c4'],['g8','f6'],['e1','g1']])s=play(s,a,b);assert.equal(s.board[61],'R');assert.equal(s.board[62],'K');assert.ok(!s.rights.includes('K'));});
+test('promotion choices and stalemate',()=>{let s={...initial(),board:Array(64).fill(null),turn:'w',rights:''};s.board[0]='k';s.board[63]='K';s.board[8]='P';assert.equal(legal(s).filter(m=>m.from===8&&m.to===0).length,0);s.board[0]=null;s.board[1]='k';assert.equal(legal(s).filter(m=>m.from===8&&m.to===0).length,4);let t={...s,board:Array(64).fill(null),turn:'b'};t.board[0]='k';t.board[10]='K';t.board[17]='Q';assert.equal(status(t).result,'Stalemate');});
+test('repetition claim',()=>{let s=initial();let keys=[key(s)];for(let n=0;n<2;n++)for(let [a,b] of [['g1','f3'],['g8','f6'],['f3','g1'],['f6','g8']]){s=play(s,a,b);keys.push(key(s));}assert.equal(status(s,keys).claim,true);});

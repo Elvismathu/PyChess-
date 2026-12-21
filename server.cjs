@@ -1,0 +1,6 @@
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const root=path.join(__dirname,'web');const types={'.html':'text/html','.css':'text/css','.mjs':'text/javascript','.js':'text/javascript','.png':'image/png','.wav':'audio/wav','.webmanifest':'application/manifest+json'};
+async function createServer(){const {roomApi}=await import('./rooms.mjs');return http.createServer((req,res)=>{let url;try{url=decodeURIComponent(new URL(req.url,'http://localhost').pathname);}catch{res.writeHead(400).end();return;}
+if(url.startsWith('/api/rooms/')){let chunks=[],size=0;req.on('data',c=>{size+=c.length;if(size>8192){req.destroy();return;}chunks.push(c);});req.on('end',()=>{try{roomApi(req,res,JSON.parse(Buffer.concat(chunks).toString()||'{}'));}catch{res.writeHead(400).end('{"error":"Invalid request"}');}});return;}
+let f=path.resolve(root,'.'+(url==='/'?'/index.html':url));if(!f.startsWith(root+path.sep)){res.writeHead(403).end();return;}fs.readFile(f,(err,data)=>{if(err){res.writeHead(404).end('Not found');return;}res.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream'});res.end(data);});});}
+module.exports={createServer};if(require.main===module)createServer().then(s=>s.listen(process.env.PORT||3000,process.env.HOST||'0.0.0.0'));

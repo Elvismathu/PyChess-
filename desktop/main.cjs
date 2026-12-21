@@ -1,0 +1,3 @@
+const {app,BrowserWindow}=require('electron');let server;
+function create(){const win=new BrowserWindow({width:1100,height:850,minWidth:360,minHeight:500,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true}});win.loadURL('http://127.0.0.1:'+server.address().port+'/');}
+app.whenReady().then(async()=>{server=await require('../server.cjs').createServer();server.listen(0,'127.0.0.1',create);});app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit();});app.on('activate',()=>{if(server?.listening&&!BrowserWindow.getAllWindows().length)create();});app.on('before-quit',()=>server?.close());

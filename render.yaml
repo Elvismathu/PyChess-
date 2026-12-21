@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: pychess-studio
+    runtime: node
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
