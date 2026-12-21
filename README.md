@@ -1,32 +1,104 @@
-# PyChess Studio v4 — development phase
+# PyChess Studio 5.0 — Python edition
 
-Shared browser chess application with an Electron desktop shell and Capacitor Android configuration. The original Pygame project remains in `legacy/`.
+A rebuilt chess application with a Python Flet interface, python-chess rules, and a FastAPI server. Desktop, Android and hosted browser clients use the same Python gameplay code. Original PyChess Pygame source and artwork are preserved under `legacy/original-pygame/`; the artwork is reused in the new interface. No hand-written JavaScript, Electron or Capacitor is required for this release. Flet itself uses Flutter and platform-native runtimes.
 
-## Run locally
+## Quick start (recommended on Windows)
 
-Requires Node.js 20 or later.
+Install Python 3.12. Extract the ZIP, then open a terminal in the extracted directory containing `main.py`.
 
-```sh
-npm install
-npm test
-npm start
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python main.py
 ```
 
-Open http://localhost:3000. For desktop: `npm run desktop`. For Android, install Android Studio, SDK and a compatible JDK, then `npm run android:init` once and `npm run android:sync`; open `android/` in Android Studio and build the APK. No APK or installer is included.
+For Linux/macOS use `python3 -m venv .venv` and `source .venv/bin/activate` instead of the first two commands. Linux Flet desktop may require an installed GTK runtime. Flet is pinned to 0.28.3 because the Python controls and packaging commands target that API. Optional Stockfish: install the executable for the host system, put it on PATH or set `STOCKFISH_PATH` to its absolute path before starting. The app otherwise uses its built-in time-bounded Python engine; no stockfish binary is bundled.
 
-## Online rooms
+## Web locally, including online play
 
-Deploy the Node web service on Render, using the included `render.yaml`, or set build command `npm install --omit=dev` and start command `npm start`. Open the **same deployed URL** on two devices. Select Online rooms, create a room, and share its eight-character code with the other player. The creator is White. The server validates moves and turns; the clients poll for updates. A tab refresh can reconnect using its session token. Leaving a room does not resign; use Resign online to end a game. Do not share the private session token.
+```bash
+python -m pip install -r requirements-server.txt
+uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
 
-Rooms are held in memory, expire after six hours of inactivity, and are lost on server restart or redeploy. Use one server instance; this version does not support multiple instances or durable games. The local desktop and Android builds use their own local web origin, so online rooms there do not connect to the hosted service; use the hosted website for cross-device online play. The Android bundled app supports offline local play, but its room API needs a server integration before native online play is available.
+Open http://127.0.0.1:8000 in a browser. The same FastAPI service hosts the Flet client at `/`, game endpoints under `/api/`, API documentation at `/docs`, and health at `/health`. Keep port 8000 for this local command; on Render the supplied PORT environment variable is used. This is a dynamic server-hosted Flet web app (not a static offline PWA).
 
-## Academy, analysis and profiles
+To test multiplayer: open the app from two browser profiles, use **Online → Create**, copy the eight-character room code shown below the board, then **Online → Join** on the other profile. Creator plays White. Alternatively choose Find match in both sessions; the server pairs available casual public rooms. Native apps use **Online** and the **Hosted API URL** field with the same service's HTTPS base URL. Localhost HTTP is supported on desktop for development. On Android use the public HTTPS URL; emulator/device localhost is not the development computer.
 
-- Academy offers two curated mate-in-one exercises and stores the solved count locally.
-- Analyze position runs the existing engine in a worker and suggests a move. It is disabled during online games. This is not Stockfish.
-- Profile is a device-local display name and puzzle count, not a cloud account. No rating system, leaderboard, achievements service, public matchmaking or synchronized history is implemented.
-- Themes, sound, board coordinates, reduced motion, legal moves and local AI remain available.
+Online rooms enforce turn ownership, legal moves, two seats, private random bearer tokens, stale-position checks and resignation/draws. The Flet client polls every second while in a room and retries temporary connection failures; the backend also exposes authenticated WebSocket change notifications. Flet session reconnection retains room credentials while its session lives; a full browser refresh/new native session may lose credentials. There is no cloud identity or durable game recovery. Rooms are held in server memory, expire six hours after the last game action, and are lost on restart. Do not run multiple workers or instances.
 
-## Tests and limitations
+## Deploy to Render (single service)
 
-`npm test` covers chess rules and room API creation, joining, legal moves, turn enforcement, reconnect and resignation. Browser, Android and Electron visual/runtime testing and production load testing remain necessary. Room codes are invitations, not accounts. Online rooms are a prototype, not a rated or anti-cheat service. Before public launch add persistent storage, authentication, rate limits, abuse controls, monitoring, reconnect/timeout policies and load testing. Analysis is a simple built-in engine, not a tournament-strength engine. Visual effects are lightweight CSS transitions, not a full animation system.
+1. Push the contents of this project folder to a new GitHub repository (including hidden `.github` and `render.yaml`).
+2. Create a Render Blueprint from that repository using the provided `render.yaml`, or create a Python Web Service manually.
+3. Use build command `pip install -r requirements-server.txt`.
+4. Use start command `uvicorn backend.main:app --host 0.0.0.0 --port $PORT --workers 1`.
+5. Set health check to `/health`. The Blueprint sets Python 3.12.11.
+6. Open the public HTTPS URL after deployment succeeds. Use that URL for Windows/Android online rooms.
+
+Render may charge for a plan and free services may sleep. Review the selected plan before provisioning. No Render deployment has been performed. This single-service design is intended for development and private play; public scale needs rate limits, persistence, authentication, monitoring and load tests.
+
+## Build Windows and Android
+
+The client dependencies are separate from server-only dependencies to avoid packaging FastAPI and native server libraries into Android. See `pyproject.toml` for the application metadata. Flet 0.28.3 expects the Flutter 3.29.x toolchain.
+
+**Windows:** on Windows install Visual Studio with Desktop development with C++, Python 3.12, and the compatible Flutter SDK (or let Flet provision it). Then:
+
+```powershell
+python -m pip install -r requirements.txt
+flet build windows
+```
+
+Use the generated `build/windows/` directory (EXE plus required runtime files); do not distribute the EXE alone. A signed installer requires additional packaging/signing.
+
+**Android:** install the supported Android SDK, JDK and Flutter toolchain, then:
+
+```bash
+python -m pip install -r requirements.txt
+flet build apk
+```
+
+Check `build/apk/` for the APK and test on a device. For Play Store release use `flet build aab` and your own signing credentials; never commit signing secrets. Stockfish is optional only on supported hosts with an executable; the Python engine is the portable default.
+
+### Build both apps using GitHub Actions (no local Flutter installation required)
+
+The ZIP contains the repository files directly at its root, including the hidden `.github/workflows/` folder. Use a new GitHub repository or update your existing PyChess repository.
+
+1. Extract the ZIP. Upload the **contents** (not the enclosing folder or ZIP file) to the root of your GitHub repository, on its default branch (usually `main`). Make sure the workflow files are present under `.github/workflows/`. If uploading through a browser omits the hidden folder, use Git or GitHub Desktop instead.
+2. Open your repository's **Actions** tab. If prompted, enable workflows.
+3. Choose **Build Windows Desktop** or **Build Android APK** from the left sidebar.
+4. Click **Run workflow**, select your branch, then click the green **Run workflow** button again.
+5. Open the run after it completes successfully. Scroll to **Artifacts**.
+
+| Workflow | Workflow file | Artifact |
+|---|---|---|
+| Build Windows Desktop | `.github/workflows/windows-desktop.yml` | `PyChess-Studio-Windows` |
+| Build Android APK | `.github/workflows/android-apk.yml` | `PyChess-Studio-Android` |
+| Chess regression tests | `.github/workflows/test.yml` | Test results in run logs; runs on pushes and pull requests |
+
+Download the Windows artifact, extract the entire archive, and launch the application EXE in that folder. Keep the accompanying data files and DLLs with it. Download and extract the Android artifact, then transfer the APK to a compatible Android device and install it for testing.
+
+These build jobs are intentionally manual, so ordinary code changes do not consume native-build minutes. Artifacts are retained for 14 days, subject to repository settings. The Android workflow does not use a private release signing key; Flet's default testing signature is not suitable for a Play Store release or guaranteed to persist across separate hosted runners. A release keystore and signed release process are needed for distribution and reliable upgrades. The Windows output is a portable application, not a signed installer.
+
+The build workflows are configured and their YAML and archive inclusion have been checked, but neither native build has been executed on GitHub Actions here. Inspect the runner logs and test the actual output on Windows and Android before redistribution.
+
+For your web app, follow the Render deployment section above. All three platforms use the same Python gameplay implementation; supply the deployed Render HTTPS URL in the native apps for online play.
+
+## What is implemented
+
+- Original 12 transparent PNG piece images, 13 original-inspired board color themes, highlighted selection/legal targets/last move and check, board flip, responsive mobile/desktop board sizing, persistent preferences and reduced-motion toggle.
+- Human versus computer as either color, local two-player, underpromotion choice, undo, resignation and explicit draw claims.
+- python-chess move generation, castling, en passant, mate, stalemate, automatic game-end and repetition rules, SAN history, PGN import and selectable export.
+- Asynchronous iterative-deepening Python search with alpha-beta pruning and bounded difficulty budgets (150 ms to 2.5 s, not a device benchmark), optional Stockfish UCI integration, position suggestions with evaluation and depth; analysis disabled during online play.
+- Four original mate-in-one practice positions; any valid mating move is accepted. Local profile and unique puzzle progress.
+- Invitation rooms, casual matchmaking, authenticated server-side move ownership, protected state endpoint, WebSocket notification endpoint and automatic polling client.
+
+## Validation
+
+Run `python -m pip install -r requirements-dev.txt`, then `python -m pytest -q`.
+The delivery passed 13 regression tests: game rules and PGN, AI and puzzles, API routes/room authorization and matchmaking, WebSocket notifications, and actual Flet WebSocket protocol initialization/game input at desktop and mobile viewport sizes. The tests do not constitute a visual browser screenshot test or a native packaging test. Flet 0.28.3, python-chess 1.999 and Python 3.12 were used. The test environment emitted two dependency deprecation warnings (pytest/anyio and Starlette TestClient/httpx), not failures.
+
+## Remaining work / limitations
+
+This is a tested development release, not a production-ready commercial multiplayer service. Full visual browser, Windows desktop, Android device, and live Render deployment tests have not been completed. No signed APK, EXE or installer is bundled. No cloud user registration, PostgreSQL, global leaderboard/Elo, durable games, timed matches, sound playback, drag-and-drop or full piece movement/capture animations are implemented. Original sound assets are retained for integration. Online rooms and matchmaking are casual/temporary and have no automated abuse prevention, account-based identity or anti-cheat. Stockfish requires a separately installed executable; it was not available for testing here. Review python-chess and Stockfish GPL licensing obligations before redistribution; the original project MIT license is preserved.

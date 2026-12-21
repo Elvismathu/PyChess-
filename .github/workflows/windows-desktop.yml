@@ -1,0 +1,53 @@
+name: Build Windows Desktop
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.29.2"
+          channel: stable
+          cache: true
+
+      - name: Install client dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Enable Windows desktop
+        run: flutter config --enable-windows-desktop
+
+      - name: Build Windows application
+        run: flet build windows --project pychess_studio --build-version 5.0.0 --build-number ${{ github.run_number }} --no-rich-output
+
+      - name: Verify executable exists
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path build/windows -Filter *.exe -File -Recurse
+          if (-not $exe) { throw "No Windows executable was generated." }
+          $exe | Select-Object FullName, Length
+
+      - name: Upload complete portable Windows application
+        uses: actions/upload-artifact@v4
+        with:
+          name: PyChess-Studio-Windows
+          path: build/windows/
+          if-no-files-found: error
+          retention-days: 14
