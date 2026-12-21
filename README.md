@@ -88,6 +88,8 @@ The ZIP contains the repository files directly at its root, including the hidden
 | Build Android APK | `.github/workflows/android-apk.yml` | `PyChess-Studio-Android` |
 | Chess regression tests | `.github/workflows/test.yml` | Test results in run logs; runs on pushes and pull requests |
 
+**Windows UTF-8 workaround:** the Windows job sets `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8`, configures the PowerShell console to UTF-8 (code page 65001), and checks the Unicode bullet before calling Flet. This targets the reported `UnicodeEncodeError: 'charmap' codec can't encode character '\u25cf'` in redirected CI logs. Commit the revised workflow and start a new workflow run from the updated branch; rerunning an old commit may reuse its original workflow. A hosted Windows run is still needed to confirm the build.
+
 Download the Windows artifact, extract the entire archive, and launch the application EXE in that folder. Keep the accompanying data files and DLLs with it. Download and extract the Android artifact, then transfer the APK to a compatible Android device and install it for testing.
 
 These build jobs are intentionally manual, so ordinary code changes do not consume native-build minutes. Artifacts are retained for 14 days, subject to repository settings. The Android workflow does not use a private release signing key; Flet's default testing signature is not suitable for a Play Store release or guaranteed to persist across separate hosted runners. A release keystore and signed release process are needed for distribution and reliable upgrades. The Windows output is a portable application, not a signed installer.

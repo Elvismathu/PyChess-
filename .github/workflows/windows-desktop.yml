@@ -10,6 +10,11 @@ jobs:
   build:
     runs-on: windows-2022
     timeout-minutes: 60
+    # Flet/Rich emits Unicode even with --no-rich-output. Inherit UTF-8
+    # throughout the job, including redirected Python streams and subprocesses.
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
@@ -35,7 +40,17 @@ jobs:
         run: flutter config --enable-windows-desktop
 
       - name: Build Windows application
-        run: flet build windows --project pychess_studio --build-version 5.1.0 --build-number ${{ github.run_number }} --no-rich-output
+        shell: pwsh
+        run: |
+          chcp.com 65001 | Out-Null
+          $utf8 = [System.Text.UTF8Encoding]::new($false)
+          [Console]::InputEncoding = $utf8
+          [Console]::OutputEncoding = $utf8
+          $OutputEncoding = $utf8
+          # Fail early if Python's redirected output is not UTF-8.
+          python -c "import sys; assert sys.flags.utf8_mode == 1; assert sys.stdout.encoding.lower() == 'utf-8'; print('UTF-8 check: \u25cf')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flet build windows --project pychess_studio --build-version 5.1.0 --build-number ${{ github.run_number }} --no-rich-output
 
       - name: Verify executable exists
         shell: pwsh
