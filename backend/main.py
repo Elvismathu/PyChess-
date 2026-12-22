@@ -8,8 +8,9 @@ from fastapi import HTTPException, Header, WebSocket, WebSocketDisconnect
 import flet.fastapi as flet_api
 from pydantic import BaseModel, Field
 from app.game import ChessGame
+from app.settings import VERSION
 
-app = flet_api.FastAPI(title="PyChess Studio API",version="5.0.0")
+app = flet_api.FastAPI(title="PyChess Studio API",version=VERSION)
 @dataclass
 class Room:
     code: str
@@ -73,7 +74,7 @@ async def notify(r):
         try: await asyncio.wait_for(ws.send_json({"type":"changed","version":r.version}),.5)
         except Exception: r.clients.discard(ws)
 @app.get("/health")
-async def health(): return {"status":"ok","version":"5.0.0"}
+async def health(): return {"status":"ok","version":VERSION}
 @app.post("/api/rooms")
 async def create_room(player:Player): return create(player)
 @app.post("/api/matchmaking")

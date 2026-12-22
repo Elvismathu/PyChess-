@@ -7,3 +7,11 @@
 - Browser rendering is not visually verified: the local Chromium executable was unavailable, the browser installer was blocked, and the cloud browser could not access the local Flet service. Protocol and control-tree checks are not screenshots of the live UI.
 - Native Windows and Android builds, on-device visuals, store signing, and live Render deployment remain untested.
 - No performance benchmark is claimed. Runtime still uses the existing Python/Flet architecture; only static sprite assets have been added, and the move-history/capture controls are only rebuilt when history changes.
+
+## 5.1.1 compatibility maintenance
+- Reproduced the reported collection failure in an isolated Python 3.12.16 environment with the old requirements (FastAPI 0.168.4 resolved).
+- Flet Web 0.28.3 constructs its own FastAPI subclass for both the root service and mounted Flet application. FastAPI 0.145.0 removed openapi_prefix; rather than modifying vendor internals, the new server requirements pin the compatible tested versions.
+- Final tested versions: FastAPI 0.144.0, Starlette 1.11.2, Uvicorn 0.58.0, Pydantic 2.14.4, Flet/Flet Web 0.28.3, pytest 9.2.0; pip check found no broken requirements.
+- All 19 regression tests passed, including a new OpenAPI/metadata check. Two upstream deprecation warnings (OpenTelemetry and Starlette TestClient/httpx) are not test failures.
+- Real local Uvicorn HTTP smoke test passed: health version 5.1.1, web root, 3D asset HTTP response, OpenAPI schema, API docs and room creation. Native runner builds and live Render not executed in this patch.
+- Both native build workflows retain the prior packaging options; Windows retains the UTF-8 console fix. Version metadata aligned to 5.1.1. No UI or gameplay functionality modified.

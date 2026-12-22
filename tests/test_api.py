@@ -1,12 +1,14 @@
 from fastapi.testclient import TestClient
 from backend.main import app,rooms
+from app.settings import VERSION
 
 def test_health_and_web():
     with TestClient(app) as c:
-        assert c.get("/health").json()["status"]=="ok"
+        assert c.get("/health").json()=={"status":"ok","version":VERSION}
         r=c.get("/")
         assert r.status_code==200 and "text/html" in r.headers["content-type"]
         assert c.get("/pieces/white_king.png").status_code==200
+        assert c.get("/pieces_studio/white_king.png").status_code==200
 
 def test_private_room_and_legal_move():
     with TestClient(app) as c:
@@ -45,3 +47,13 @@ def test_websocket_auth_and_notification():
             assert ws.receive_json()["side"]=="w"
             c.post("/api/rooms/"+code+"/join",json={"name":"B"})
             assert ws.receive_json()["type"]=="changed"
+
+def test_openapi_and_release_version():
+    with TestClient(app) as client:
+        response=client.get("/openapi.json")
+        assert response.status_code==200
+        schema=response.json()
+        assert schema["info"]["version"]==VERSION
+        assert "/api/rooms" in schema["paths"]
+        assert "/health" in schema["paths"]
+        assert client.get("/docs").status_code==200

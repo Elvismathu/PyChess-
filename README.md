@@ -1,6 +1,12 @@
-# PyChess Studio 5.1 — Studio 3D Edition
+# PyChess Studio 5.1.1 — Studio 3D Edition
 
 A rebuilt chess application with a Python Flet interface, python-chess rules, and a FastAPI server. Desktop, Android and hosted browser clients use the same Python gameplay code. Original PyChess Pygame source and artwork are preserved under `legacy/original-pygame/`; the artwork is reused in the new interface. No hand-written JavaScript, Electron or Capacitor is required for this release. Flet itself uses Flutter and platform-native runtimes.
+
+## 5.1.1 release compatibility patch
+
+FastAPI 0.145.0 removed the deprecated `openapi_prefix` constructor argument, which Flet Web 0.28.3 still passes. This caused tests/test_api.py and tests/test_flet.py to fail during collection. The server requirements now pin FastAPI 0.144.0, Starlette 1.11.2, Uvicorn 0.58.0 and Pydantic 2.14.4, with Flet and Flet Web remaining at 0.28.3. CI also checks installed dependency consistency before running tests. The previously patched UTF-8 Windows console setup remains intact.
+
+For an existing repository, replacing `requirements-server.txt` with the supplied file is enough to address the reported constructor mismatch. Commit the change, start a new test run on that commit and create any new release tag from the corrected commit (e.g. v5.1.1). A rerun on an older tag or commit still uses the old dependencies. The complete 5.1.1 package also aligns application/API/build version metadata and adds an OpenAPI regression test.
 
 ## What's new in 5.1
 
@@ -109,8 +115,10 @@ For your web app, follow the Render deployment section above. All three platform
 
 ## Validation
 
-Run `python -m pip install -r requirements-dev.txt`, then `python -m pytest -q`.
-The delivery passed 18 regression tests: game rules and PGN, AI and puzzles, API routes/room authorization and matchmaking, WebSocket notifications, and actual Flet WebSocket protocol initialization/game input at desktop and mobile viewport sizes, plus responsive control-tree sizing, selection and capture markers, flipped capture counts, en passant, PGN numbering, and both complete asset sets. The tests do not constitute a visual browser screenshot test or a native packaging test. Flet 0.28.3, python-chess 1.999 and Python 3.12 were used. The test environment emitted two dependency deprecation warnings (pytest/anyio and Starlette TestClient/httpx), not failures.
+Run `python -m pip install -r requirements-dev.txt`, then `python -m pip check` and `python -m pytest -q`.
+
+For 5.1.1, the exact reported error was reproduced with FastAPI 0.168.4. The pinned compatible setup passed all 19 tests and dependency checks; local Uvicorn startup, health, web root, 3D piece serving, OpenAPI, docs and room creation returned successful responses. Two dependency deprecation warnings remain non-fatal. The native GitHub Windows/Android and live Render deployments must still be run.
+The initial 5.1 delivery passed 18 regression tests: game rules and PGN, AI and puzzles, API routes/room authorization and matchmaking, WebSocket notifications, and actual Flet WebSocket protocol initialization/game input at desktop and mobile viewport sizes, plus responsive control-tree sizing, selection and capture markers, flipped capture counts, en passant, PGN numbering, and both complete asset sets. The tests do not constitute a visual browser screenshot test or a native packaging test. Flet 0.28.3, python-chess 1.999 and Python 3.12 were used. The test environment emitted two dependency deprecation warnings (pytest/anyio and Starlette TestClient/httpx), not failures.
 
 ## Remaining work / limitations
 
