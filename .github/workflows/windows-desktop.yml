@@ -50,7 +50,7 @@ jobs:
           # Fail early if Python's redirected output is not UTF-8.
           python -c "import sys; assert sys.flags.utf8_mode == 1; assert sys.stdout.encoding.lower() == 'utf-8'; print('UTF-8 check: \u25cf')"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          flet build windows --project pychess_studio --build-version 5.1.1 --build-number ${{ github.run_number }} --no-rich-output
+          flet build windows --project pychess_studio --build-version 5.1.2 --build-number ${{ github.run_number }} --no-rich-output
 
       - name: Verify executable exists
         shell: pwsh

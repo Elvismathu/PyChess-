@@ -1,6 +1,28 @@
-# PyChess Studio 5.1.1 — Studio 3D Edition
+# PyChess Studio 5.1.2 — Studio 3D Edition
 
 A rebuilt chess application with a Python Flet interface, python-chess rules, and a FastAPI server. Desktop, Android and hosted browser clients use the same Python gameplay code. Original PyChess Pygame source and artwork are preserved under `legacy/original-pygame/`; the artwork is reused in the new interface. No hand-written JavaScript, Electron or Capacitor is required for this release. Flet itself uses Flutter and platform-native runtimes.
+
+## 5.1.2 — automatic native release assets
+
+Previously the two standalone build jobs only uploaded temporary GitHub Actions artifacts. Creating a GitHub release did not attach executable downloads. The new `.github/workflows/release-apps.yml` workflow builds from the exact tagged commit, runs regression tests, builds Windows and Android in parallel and attaches the two binary downloads to the matching GitHub Release:
+
+- `PyChess-Studio-Windows.zip` — extract the complete folder before running the EXE; not an installer.
+- `PyChess-Studio-Android.apk` — testing APK, not a privately signed Play Store release.
+
+### Publish a new release
+
+1. Commit this project (including the hidden `.github/workflows/release-apps.yml`) to your repository's default branch.
+2. Create and push a version tag such as `v5.1.2` on that corrected commit. Alternatively publish a GitHub Release from the corrected tag in the GitHub UI.
+3. Open **Actions → Build and Publish Release Apps** and wait until the tests, both build jobs and **Attach apps to GitHub Release** succeed.
+4. Open **Releases → v5.1.2 → Assets**. The two application downloads appear in addition to GitHub's automatically generated source archives.
+
+Pushing a matching version tag creates and publishes a release automatically after both builds succeed, if a release does not already exist. If you already published a release, the workflow uploads the missing assets to that release without overwriting existing assets. Duplicate queued runs for the same tag are serialized and skip the build when both named assets exist.
+
+### Fix an existing release with no application downloads
+
+Commit the new workflow to the repository's default branch first. In **Actions → Build and Publish Release Apps → Run workflow**, select the default branch and enter your existing release tag (for example `v5.1.1`) in `release_tag`. The workflow checks out the existing tag, not the selected branch's application code. That tag must include the dependency fixes; if it points at an older broken commit, publish a new version tag on the corrected commit instead. Existing release assets are not overwritten. If immutable releases are enabled, published releases cannot accept new assets; create a new corrected tag and let the workflow publish the release with its files after building.
+
+The publishing job uses the repository's built-in GitHub token with job-scoped `contents: write`. No personal access token is required; repository or organization restrictions can still prevent release publication. Native workflows have not been executed on GitHub-hosted Windows or Android build runners here.
 
 ## 5.1.1 release compatibility patch
 
@@ -92,6 +114,7 @@ The ZIP contains the repository files directly at its root, including the hidden
 |---|---|---|
 | Build Windows Desktop | `.github/workflows/windows-desktop.yml` | `PyChess-Studio-Windows` |
 | Build Android APK | `.github/workflows/android-apk.yml` | `PyChess-Studio-Android` |
+| Build and Publish Release Apps | `.github/workflows/release-apps.yml` | Windows ZIP and Android APK attached to tagged GitHub Release |
 | Chess regression tests | `.github/workflows/test.yml` | Test results in run logs; runs on pushes and pull requests |
 
 **Windows UTF-8 workaround:** the Windows job sets `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8`, configures the PowerShell console to UTF-8 (code page 65001), and checks the Unicode bullet before calling Flet. This targets the reported `UnicodeEncodeError: 'charmap' codec can't encode character '\u25cf'` in redirected CI logs. Commit the revised workflow and start a new workflow run from the updated branch; rerunning an old commit may reuse its original workflow. A hosted Windows run is still needed to confirm the build.

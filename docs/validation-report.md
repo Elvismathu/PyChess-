@@ -15,3 +15,9 @@
 - All 19 regression tests passed, including a new OpenAPI/metadata check. Two upstream deprecation warnings (OpenTelemetry and Starlette TestClient/httpx) are not test failures.
 - Real local Uvicorn HTTP smoke test passed: health version 5.1.1, web root, 3D asset HTTP response, OpenAPI schema, API docs and room creation. Native runner builds and live Render not executed in this patch.
 - Both native build workflows retain the prior packaging options; Windows retains the UTF-8 console fix. Version metadata aligned to 5.1.1. No UI or gameplay functionality modified.
+
+## 5.1.2 automatic release assets
+- Added `.github/workflows/release-apps.yml`: version-tag push, published release and manual dispatch; tests gate parallel Windows and Android builds; the publish job attaches the full portable ZIP and APK to the matching release.
+- Existing standalone native workflows remain available. FastAPI/Flet dependency pins and Windows UTF-8 console settings are retained. The complete package increments app/API/native metadata to 5.1.2.
+- Local checks: all 19 tests passed; pip check reported no broken requirements. YAML parsed and the nine Bash blocks passed syntax checks. ZIP and APK packaging commands were exercised using fixtures. Mocked GitHub CLI tests passed for a new release, duplicate trigger and a published release missing one asset; existing assets were preserved. These are not real native build or actual GitHub release publication tests.
+- GitHub runner packaging, release permissions and actual asset installation still require live verification. The native APK uses the existing testing signature, and the portable Windows package is not an installer. Existing immutable published releases cannot be modified; use a new version tag instead.
