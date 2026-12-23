@@ -5,11 +5,82 @@ from fastapi.testclient import TestClient
 from flet_cli.commands.build import Command
 from flet_cli.utils.pyproject_toml import load_pyproject_toml
 from backend.main import app
-from tools.check_branding import ROOT, ASSETS, ICONS, validate_branding
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import sys
+import yaml
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = ROOT / "assets"
+ICONS = {
+    "icon.png": 1024,
+    "favicon.png": 64,
+    "icons/icon-192.png": 192,
+    "icons/icon-512.png": 512,
+    "icons/icon-maskable-192.png": 192,
+    "icons/icon-maskable-512.png": 512,
+    "icons/apple-touch-icon-192.png": 192,
+    "icons/loading-animation.png": 192,
+}
 
 
 def test_branding_preflight():
-    validate_branding()
+    # No dependency on an optional tools directory.
+    for name, size in ICONS.items():
+        header = (ASSETS / name).read_bytes()[:29]
+        assert header[:8] == bytes.fromhex("89504e470d0a1a0a")
+        assert header[12:16] == b"IHDR"
+        width, height, depth, color = struct.unpack(">IIBB", header[16:26])
+        assert (width, height, depth) == (size, size, 8)
+        if "maskable" in name or "apple-touch" in name:
+            assert color == 2
+    for platform in ("windows", "android", "web"):
+        assert not list(ASSETS.glob(f"icon_{platform}.*"))
+
+
+@pytest.mark.parametrize("workflow,expected", [
+    ("windows-desktop.yml", 1), ("android-apk.yml", 1), ("release-apps.yml", 2),
+])
+def test_native_workflow_icon_checks_run_without_tools_folder(tmp_path, workflow, expected):
+    source = ROOT / ".github/workflows" / workflow
+    document = yaml.safe_load(source.read_text())
+    steps = [
+        step for job in document["jobs"].values() for step in job["steps"]
+        if step.get("name") == "Verify custom application icon"
+    ]
+    assert len(steps) == expected
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    master = assets / "icon.png"
+    for step in steps:
+        assert step["shell"] == "python"
+        assert "tools/check_branding.py" not in step["run"]
+        # Same execution method as Actions' built-in Python shell.
+        script = tmp_path / "workflow_script.py"
+        script.write_text(step["run"], encoding="utf-8")
+        def run():
+            return subprocess.run([sys.executable, str(script)], cwd=tmp_path,
+                                  text=True, capture_output=True)
+        assert not (tmp_path / "tools").exists()
+        shutil.copy2(ASSETS / "icon.png", master)
+        result = run()
+        assert result.returncode == 0, result.stderr
+        master.unlink()
+        result = run()
+        assert result.returncode != 0 and "Missing assets/icon.png" in result.stderr
+        shutil.copy2(ASSETS / "favicon.png", master)
+        result = run()
+        assert result.returncode != 0 and "1024x1024" in result.stderr
+        shutil.copy2(ASSETS / "icon.png", master)
+        override = assets / "icon_windows.png"
+        shutil.copy2(master, override)
+        result = run()
+        assert result.returncode != 0 and "override" in result.stderr
+        override.unlink()
+
 
 
 def test_custom_icons_are_served_instead_of_flet_defaults():

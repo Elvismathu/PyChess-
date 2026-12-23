@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Existing tag to build and attach apps to (e.g. v5.1.4)'
+        description: 'Existing tag to build and attach apps to (e.g. v5.1.5)'
         required: true
         type: string
 
@@ -127,7 +127,25 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: flutter config --enable-windows-desktop
       - name: Verify custom application icon
-        run: python tools/check_branding.py
+        # Self-contained; no auxiliary script or extra Python package needed.
+        shell: python
+        run: |
+          from pathlib import Path
+          import struct
+          path = Path("assets/icon.png")
+          if not path.is_file():
+              raise SystemExit("Missing assets/icon.png. Commit the complete project (including assets) before creating the release tag.")
+          with path.open("rb") as stream:
+              header = stream.read(29)
+          if len(header) != 29 or header[:8] != bytes.fromhex("89504e470d0a1a0a") or header[12:16] != b"IHDR":
+              raise SystemExit("assets/icon.png is not a valid PNG image.")
+          width, height, depth, color = struct.unpack(">IIBB", header[16:26])
+          if (width, height, depth) != (1024, 1024, 8):
+              raise SystemExit(f"Expected a 1024x1024 8-bit icon PNG, got {width}x{height}, {depth}-bit.")
+          for platform in ("windows", "android", "web"):
+              if list(path.parent.glob(f"icon_{platform}.*")):
+                  raise SystemExit(f"Remove the unexpected icon_{platform} override to use the custom PyChess icon.")
+          print("PyChess custom icon verified: assets/icon.png (1024x1024)")
 
       - name: Build Windows application
         shell: pwsh
@@ -186,7 +204,25 @@ jobs:
           cache: true
       - run: python -m pip install -r requirements.txt
       - name: Verify custom application icon
-        run: python tools/check_branding.py
+        # Self-contained; no auxiliary script or extra Python package needed.
+        shell: python
+        run: |
+          from pathlib import Path
+          import struct
+          path = Path("assets/icon.png")
+          if not path.is_file():
+              raise SystemExit("Missing assets/icon.png. Commit the complete project (including assets) before creating the release tag.")
+          with path.open("rb") as stream:
+              header = stream.read(29)
+          if len(header) != 29 or header[:8] != bytes.fromhex("89504e470d0a1a0a") or header[12:16] != b"IHDR":
+              raise SystemExit("assets/icon.png is not a valid PNG image.")
+          width, height, depth, color = struct.unpack(">IIBB", header[16:26])
+          if (width, height, depth) != (1024, 1024, 8):
+              raise SystemExit(f"Expected a 1024x1024 8-bit icon PNG, got {width}x{height}, {depth}-bit.")
+          for platform in ("windows", "android", "web"):
+              if list(path.parent.glob(f"icon_{platform}.*")):
+                  raise SystemExit(f"Remove the unexpected icon_{platform} override to use the custom PyChess icon.")
+          print("PyChess custom icon verified: assets/icon.png (1024x1024)")
 
       - name: Build Android APK
         run: flet build apk --project pychess_studio --build-version "$BUILD_VERSION" --build-number "$GITHUB_RUN_NUMBER" --no-rich-output

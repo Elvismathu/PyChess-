@@ -1,6 +1,12 @@
-# PyChess Studio 5.1.4 — Custom Icon Edition
+# PyChess Studio 5.1.5 — Branding Workflow Fix
 
 A rebuilt chess application with a Python Flet interface, python-chess rules, and a FastAPI server. Desktop, Android and hosted browser clients use the same Python gameplay code. Original PyChess Pygame source and artwork are preserved under `legacy/original-pygame/`; the artwork is reused in the new interface. No hand-written JavaScript, Electron or Capacitor is required for this release. Flet itself uses Flutter and platform-native runtimes.
+
+## 5.1.5 — branding workflow fix
+
+Fixes a Windows/Android build failure when a GitHub checkout does not contain `tools/check_branding.py`. The three native workflows now validate `assets/icon.png` directly with Actions' built-in Python shell, without depending on an auxiliary script or installing an extra package. The regression tests also no longer import the optional `tools/` directory.
+
+When updating an existing repository, extract and commit the full project contents at the repository root, including every asset, test, and the hidden `.github/` folder. Create a **new** tag `v5.1.5` on that commit; rerunning an old tag will still use its old workflow/source. Missing or incorrectly sized icon files still fail with a clear message rather than accidentally shipping the default Flet icon.
 
 ## 5.1.4 — custom launcher and web icon
 
@@ -11,7 +17,7 @@ The new original PyChess knight branding is already included in the project.
 - The hosted web version serves its own favicon, regular/maskable launcher images, Apple touch icon, manifest and loading logo. The in-app header also uses the custom icon.
 - Both manual build workflows and the tag-triggered release workflow validate the branding assets before building. The Python regression suite checks that Flet selects the custom image for each platform and that the hosted app serves the branded images instead of Flet's default images.
 
-Push the entire project including `assets/` and the hidden `.github/` directory, then create the new tag `v5.1.4`. An older tag or a release that already has both application assets will not be rebuilt with the new image. Browser and OS icon caches may retain an old icon until the browser cache is refreshed or the new native app is installed.
+Push the entire project including `assets/` and the hidden `.github/` directory, then create the new tag `v5.1.5`. An older tag or a release that already has both application assets will not be rebuilt with the new image. Browser and OS icon caches may retain an old icon until the browser cache is refreshed or the new native app is installed.
 
 ## 5.1.3 — fullscreen and hidden menus
 
@@ -34,9 +40,9 @@ Previously the two standalone build jobs only uploaded temporary GitHub Actions 
 ### Publish a new release
 
 1. Commit this project (including the hidden `.github/workflows/release-apps.yml`) to your repository's default branch.
-2. Create and push a version tag such as `v5.1.4` on that corrected commit. Alternatively publish a GitHub Release from the corrected tag in the GitHub UI.
+2. Create and push a version tag such as `v5.1.5` on that corrected commit. Alternatively publish a GitHub Release from the corrected tag in the GitHub UI.
 3. Open **Actions → Build and Publish Release Apps** and wait until the tests, both build jobs and **Attach apps to GitHub Release** succeed.
-4. Open **Releases → v5.1.4 → Assets**. The two application downloads appear in addition to GitHub's automatically generated source archives.
+4. Open **Releases → v5.1.5 → Assets**. The two application downloads appear in addition to GitHub's automatically generated source archives.
 
 Pushing a matching version tag creates and publishes a release automatically after both builds succeed, if a release does not already exist. If you already published a release, the workflow uploads the missing assets to that release without overwriting existing assets. Duplicate queued runs for the same tag are serialized and skip the build when both named assets exist.
 

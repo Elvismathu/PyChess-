@@ -33,3 +33,8 @@
 - Flet 0.28.3's actual customize_icons implementation was exercised against a temporary Flutter project with only the Dart subprocess stubbed. The generated launcher configuration selected the custom icon for Windows, Android, adaptive Android foreground, and web; the copied PNG matched the project master byte for byte.
 - FastAPI TestClient verified that each branded image is actually served rather than the bundled Flet default, and verified the manifest and HTML icon references. All 27 regression tests passed (two upstream deprecation warnings).
 - All Windows and Android workflows validate the image assets before building; prior release-tag publication behavior and UTF-8 Windows setup are preserved. Native packaging and installation on Windows and Android have not been executed here. Those builds must run on the GitHub runners for the new v5.1.4 tag.
+
+## 5.1.5 branding workflow fix
+- Replaced every native workflow invocation of the external branding script with an inline Python step. Both Windows and Android builds now require only the checked-in master icon, not the optional tools directory.
+- Branding regression tests no longer import from tools. New tests execute the actual Python extracted from all four native workflow steps using temporary checkouts with no tools folder, and verify successful validation, missing icon, incorrect dimensions, and unexpected platform override rejection.
+- All 30 tests passed with the pinned dependencies; pip check found no broken requirements. Two upstream deprecation warnings remain. Native GitHub runner builds were not executed here.
