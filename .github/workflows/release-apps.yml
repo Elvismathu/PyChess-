@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Existing tag to build and attach apps to (e.g. v5.1.2)'
+        description: 'Existing tag to build and attach apps to (e.g. v5.1.4)'
         required: true
         type: string
 
@@ -126,6 +126,9 @@ jobs:
           cache: true
       - run: python -m pip install -r requirements.txt
       - run: flutter config --enable-windows-desktop
+      - name: Verify custom application icon
+        run: python tools/check_branding.py
+
       - name: Build Windows application
         shell: pwsh
         run: |
@@ -182,6 +185,9 @@ jobs:
           channel: stable
           cache: true
       - run: python -m pip install -r requirements.txt
+      - name: Verify custom application icon
+        run: python tools/check_branding.py
+
       - name: Build Android APK
         run: flet build apk --project pychess_studio --build-version "$BUILD_VERSION" --build-number "$GITHUB_RUN_NUMBER" --no-rich-output
 

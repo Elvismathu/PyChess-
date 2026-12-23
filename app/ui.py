@@ -8,7 +8,7 @@ from .game import ChessGame
 from .ai import analyze, LEVELS
 from .online import RoomClient
 from .puzzles import PUZZLES, solves
-from .presentation import layout_metrics, capture_counts, piece_path, history_rows
+from .presentation import layout_metrics, focus_layout_metrics, capture_counts, piece_path, history_rows
 
 def txt(value,size=14,color=TEXT,bold=False,**kwargs):
     return ft.Text(value,size=size,color=color,weight=ft.FontWeight.W_600 if bold else None,**kwargs)
@@ -37,6 +37,12 @@ class Studio:
         self.profile={"name":"Guest","solved":[]}; self.note=""
         self.api_url=fixed_api or API_URL
         self.cells=[]; self.rows=[]
+        # No native window calls on browser or mobile clients.
+        self.desktop=not getattr(page,"web",False) and getattr(page,"platform",None) in (
+            ft.PagePlatform.WINDOWS,ft.PagePlatform.LINUX,ft.PagePlatform.MACOS)
+        self.focus_mode=True
+        self.fullscreen=False
+        self.layout_key=None
         self._history_key=None
         self._capture_key=None
         self._capture_counts={True:[],False:[]}
@@ -74,7 +80,14 @@ class Studio:
                 gradient=ft.LinearGradient(begin=ft.alignment.top_left,end=ft.alignment.bottom_right,
                                            colors=["#52615D","#283638","#172326"]),
                 shadow=ft.BoxShadow(blur_radius=24,color="#8010191A",offset=ft.Offset(0,9)))
-        self.status_bar=ft.Container(ft.Row([self.status,self.progress],spacing=8),
+        self.menu_button=ft.IconButton(icon=ft.Icons.MENU_ROUNDED,tooltip="Show menus",
+            icon_color=TEXT,on_click=self.toggle_menus,icon_size=21,
+            style=ft.ButtonStyle(padding=6))
+        self.fullscreen_button=ft.IconButton(icon=ft.Icons.FULLSCREEN,tooltip="Enter fullscreen (F11)",
+            icon_color=TEXT,on_click=self.toggle_fullscreen,icon_size=21,visible=self.desktop,
+            style=ft.ButtonStyle(padding=6))
+        self.focus_note=txt("",12,MUTED,max_lines=2,overflow=ft.TextOverflow.ELLIPSIS,visible=False)
+        self.status_bar=ft.Container(ft.Row([self.status,self.progress,self.menu_button,self.fullscreen_button],spacing=4),
               bgcolor=PANEL,border=ft.border.all(1,BORDER),border_radius=10,padding=10)
         self.play=ft.Column([self.status_bar,self.top_player,self.board,self.bottom_player],spacing=8)
         self.undo_button=btn("Undo",self.undo,expand=True,icon=ft.Icons.UNDO)
@@ -104,13 +117,14 @@ class Studio:
               for label,handler in [("Online",self.online_dialog),("Academy",self.academy),
               ("Profile",self.profile_dialog),("Settings",self.settings_dialog)]]
         self.nav=ft.Row(self.nav_buttons,spacing=6,alignment=ft.MainAxisAlignment.END)
-        self.brand=ft.Row([ft.Container(ft.Image(src="pieces_studio/white_knight.png",width=41,height=41,
+        self.brand=ft.Row([ft.Container(ft.Image(src="icon.png",width=41,height=41,
                     fit=ft.ImageFit.CONTAIN),bgcolor=PANEL,border=ft.border.all(1,BORDER),border_radius=12,padding=2),
                    ft.Column([txt("PyChess Studio",23,TEXT,True),txt("Chess • Play & practice",11,MUTED)],spacing=0)],spacing=10)
         self.header=ft.Container()
         self.content=ft.Column([],spacing=14)
         self.wide_layout=None;self.header_wide=None
-        self.root=ft.Column([self.header,ft.Divider(color=BORDER,height=8),self.content],spacing=12,
+        self.header_divider=ft.Divider(color=BORDER,height=8)
+        self.root=ft.Column([self.header,self.header_divider,self.content],spacing=12,
                             horizontal_alignment=ft.CrossAxisAlignment.CENTER)
 
     def player(self,avatar,name,detail,turn):
@@ -122,30 +136,91 @@ class Studio:
                     bgcolor=PANEL,border=ft.border.all(1,BORDER))
 
     def layout(self):
-        size,panel_width,wide=layout_metrics(self.page.width,self.page.height)
+        size,panel_width,wide=(focus_layout_metrics(self.page.width,self.page.height)
+                               if self.focus_mode else layout_metrics(self.page.width,self.page.height))
         frame_size=size+16
         self.board.width=self.board.height=frame_size
         self.board_grid.width=self.board_grid.height=size
-        self.play.width=frame_size
-        self.controls.width=panel_width
         available=max(220,int(self.page.width or 1050)-32)
-        self.header.width=min(available,frame_size+panel_width+20) if wide else frame_size
         self.root.width=available
+        self.header.visible=self.header_divider.visible=not self.focus_mode
+        self.root.spacing=0 if self.focus_mode else 12
+        self.root.alignment=ft.MainAxisAlignment.CENTER if self.focus_mode else ft.MainAxisAlignment.START
+        # Vertically center the focused board on tall displays. Tiny viewports
+        # keep natural height/scrolling instead of forcing overflowing content.
+        viewport_height=max(0,int(self.page.height or 820)-32)
+        required_height=max(frame_size,300) if wide else frame_size+234
+        self.root.height=viewport_height if self.focus_mode and viewport_height>=required_height else None
+        self.controls.width=panel_width if not self.focus_mode else None
+        self.play.width=frame_size+(panel_width+16 if self.focus_mode and wide else 0)
+        self.header.width=min(available,frame_size+panel_width+20) if wide else frame_size
         for cell,img,mark,coord in self.cells:
             cell.width=cell.height=size/8
             img.width=img.height=size/8*.95
             coord.size=10 if size>=480 else 8
-        if self.header_wide!=wide:
+        # The active outline and status already communicate turn in landscape;
+        # hide the redundant turn text so narrow rail player details fit.
+        self.top_turn.visible=self.bottom_turn.visible=not (self.focus_mode and wide)
+        self.menu_button.icon=ft.Icons.MENU_ROUNDED if self.focus_mode else ft.Icons.MENU_OPEN_ROUNDED
+        self.menu_button.tooltip="Show menus" if self.focus_mode else "Hide menus"
+        self.fullscreen_button.icon=ft.Icons.FULLSCREEN_EXIT if self.fullscreen else ft.Icons.FULLSCREEN
+        self.fullscreen_button.tooltip="Exit fullscreen (F11)" if self.fullscreen else "Enter fullscreen (F11)"
+        if not self.focus_mode and self.header_wide!=wide:
             for button in self.nav_buttons:button.expand=not wide
             self.header.content=ft.Row([self.brand,self.nav],alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                  vertical_alignment=ft.CrossAxisAlignment.CENTER) if wide else ft.Column([self.brand,self.nav],spacing=10)
             self.header_wide=wide
-        if self.wide_layout != wide:
-            self.content.controls=[ft.Row([self.play,self.controls],spacing=20,
-                vertical_alignment=ft.CrossAxisAlignment.START,alignment=ft.MainAxisAlignment.CENTER)
-                if wide else ft.Column([self.play,self.controls],spacing=12,
-                    horizontal_alignment=ft.CrossAxisAlignment.CENTER)]
+        key=(self.focus_mode,wide)
+        if self.layout_key!=key:
+            if self.focus_mode and wide:
+                # A narrow rail leaves almost the entire screen height for the board.
+                self.focus_rail=ft.Column([self.status_bar,self.top_player,self.bottom_player,self.focus_note],
+                    width=panel_width,spacing=8,alignment=ft.MainAxisAlignment.CENTER)
+                self.play.controls=[ft.Row([self.board,self.focus_rail],spacing=16,
+                    alignment=ft.MainAxisAlignment.CENTER,vertical_alignment=ft.CrossAxisAlignment.CENTER)]
+            else:
+                self.play.controls=[self.status_bar,self.top_player,self.board,self.bottom_player]
+                if self.focus_mode:self.play.controls.append(self.focus_note)
+            if self.focus_mode:
+                self.content.controls=[self.play]
+            else:
+                self.content.controls=[ft.Row([self.play,self.controls],spacing=20,
+                    vertical_alignment=ft.CrossAxisAlignment.START,alignment=ft.MainAxisAlignment.CENTER)
+                    if wide else ft.Column([self.play,self.controls],spacing=12,
+                        horizontal_alignment=ft.CrossAxisAlignment.CENTER)]
+            self.layout_key=key
             self.wide_layout=wide
+        self.content.horizontal_alignment=ft.CrossAxisAlignment.CENTER
+
+    def set_fullscreen(self,enabled):
+        if self.desktop:
+            self.fullscreen=bool(enabled)
+            self.page.window.full_screen=self.fullscreen
+
+    async def toggle_menus(self,e):
+        self.focus_mode=not self.focus_mode
+        self.layout();self.refresh()
+
+    async def toggle_fullscreen(self,e):
+        if not self.desktop:return
+        self.set_fullscreen(not self.fullscreen)
+        self.layout();self.refresh()
+
+    async def keyboard(self,e):
+        if any(getattr(e,k,False) for k in ("ctrl","alt","shift","meta")):return
+        # Do not hijack Escape or function keys from an active game dialog.
+        if any(isinstance(c,ft.AlertDialog) and c.open for c in getattr(self.page,"overlay",[])):return
+        if e.key=="F11" and self.desktop:
+            await self.toggle_fullscreen(e)
+        elif e.key=="Escape" and (self.focus_mode or self.fullscreen):
+            self.focus_mode=False
+            self.set_fullscreen(False)
+            self.layout();self.refresh()
+
+    async def window_event(self,e):
+        if e.type in (ft.WindowEventType.ENTER_FULL_SCREEN,ft.WindowEventType.LEAVE_FULL_SCREEN):
+            self.fullscreen=e.type==ft.WindowEventType.ENTER_FULL_SCREEN
+            self.layout();self.refresh()
 
     def refresh(self):
         b=self.game.board; light,dark=THEMES[self.theme]
@@ -204,6 +279,10 @@ class Studio:
         self.details.value=(f"Room {self.room.code} · You are {'White' if self.room_data['side']=='w' else 'Black'}" if self.room and self.room_data else
                             (self.difficulty+" difficulty" if self.mode=="Computer" else "Two players, one device" if not self.puzzle else "Mate in one"))
         if self.note: self.details.value+="\n"+self.note
+        # Room codes and connection/puzzle feedback stay visible with menus hidden.
+        self.focus_note.value=" · ".join(filter(None,[
+            (f"Room {self.room.code}" if self.room else ""),self.note]))
+        self.focus_note.visible=self.focus_mode and bool(self.focus_note.value)
         self.undo_button.disabled=bool(self.room or self.puzzle or not b.move_stack)
         self.claim_button.disabled=bool(self.puzzle or result or self.busy or self.room_busy or not b.can_claim_draw() or
                                         (self.room_data and self.room_data["side"]!=("w" if b.turn else "b")))
@@ -454,6 +533,11 @@ class Studio:
         p.bgcolor=BG;p.padding=16;p.scroll=ft.ScrollMode.AUTO
         p.theme=ft.Theme(color_scheme_seed=GREEN,use_material3=True)
         p.on_resized=self.resize;p.on_disconnect=self.disconnect;p.on_connect=self.reconnect
+        p.on_keyboard_event=self.keyboard
+        p.horizontal_alignment=ft.CrossAxisAlignment.CENTER
+        if self.desktop:
+            p.window.on_event=self.window_event
+            self.set_fullscreen(True)
         self.layout(); p.add(self.root);self.refresh()
         p.run_task(self.load)
 

@@ -1,6 +1,28 @@
-# PyChess Studio 5.1.2 — Studio 3D Edition
+# PyChess Studio 5.1.4 — Custom Icon Edition
 
 A rebuilt chess application with a Python Flet interface, python-chess rules, and a FastAPI server. Desktop, Android and hosted browser clients use the same Python gameplay code. Original PyChess Pygame source and artwork are preserved under `legacy/original-pygame/`; the artwork is reused in the new interface. No hand-written JavaScript, Electron or Capacitor is required for this release. Flet itself uses Flutter and platform-native runtimes.
+
+## 5.1.4 — custom launcher and web icon
+
+The new original PyChess knight branding is already included in the project.
+
+- `assets/icon.png` is the 1024×1024 transparent master image used by the pinned Flet 0.28.3 build process for Windows and Android. The native build generates the platform launcher/executable resources; no icon upload or manual conversion is needed on GitHub.
+- Android adaptive launcher icons use the dark background specified in `pyproject.toml`. Android launchers may apply different icon masks.
+- The hosted web version serves its own favicon, regular/maskable launcher images, Apple touch icon, manifest and loading logo. The in-app header also uses the custom icon.
+- Both manual build workflows and the tag-triggered release workflow validate the branding assets before building. The Python regression suite checks that Flet selects the custom image for each platform and that the hosted app serves the branded images instead of Flet's default images.
+
+Push the entire project including `assets/` and the hidden `.github/` directory, then create the new tag `v5.1.4`. An older tag or a release that already has both application assets will not be rebuilt with the new image. Browser and OS icon caches may retain an old icon until the browser cache is refreshed or the new native app is installed.
+
+## 5.1.3 — fullscreen and hidden menus
+
+PyChess starts with the chessboard in focus mode. Navigation, move history, match actions, settings and PGN tools are hidden until requested.
+
+- **Menu icon:** show or hide all existing navigation and match controls without interrupting the current game. Essential turn information, player cards and important room/game feedback remain visible.
+- **Windows / desktop:** the native window starts fullscreen. Click the fullscreen icon or press **F11** to toggle native fullscreen independently of the menu layout. Press **Escape** to leave fullscreen and reveal the menus, except while a game dialog is open.
+- **Android / web:** the app starts with hidden menus and fills the available application viewport. Device status/navigation bars, browser chrome and browser fullscreen remain controlled by Android or the browser; on supported desktop browsers, use the browser's own fullscreen shortcut.
+- The focus layout sizes the board for the viewport, using a slim player/status rail alongside it in landscape and compact player strips in portrait. Very small viewports can scroll. Changing layout, resizing, or rotating the screen does not reset your match.
+
+All existing game modes, 3D and Classic pieces, themes, PGN tools, AI, online rooms, and the Render configuration remain available.
 
 ## 5.1.2 — automatic native release assets
 
@@ -12,9 +34,9 @@ Previously the two standalone build jobs only uploaded temporary GitHub Actions 
 ### Publish a new release
 
 1. Commit this project (including the hidden `.github/workflows/release-apps.yml`) to your repository's default branch.
-2. Create and push a version tag such as `v5.1.2` on that corrected commit. Alternatively publish a GitHub Release from the corrected tag in the GitHub UI.
+2. Create and push a version tag such as `v5.1.4` on that corrected commit. Alternatively publish a GitHub Release from the corrected tag in the GitHub UI.
 3. Open **Actions → Build and Publish Release Apps** and wait until the tests, both build jobs and **Attach apps to GitHub Release** succeed.
-4. Open **Releases → v5.1.2 → Assets**. The two application downloads appear in addition to GitHub's automatically generated source archives.
+4. Open **Releases → v5.1.4 → Assets**. The two application downloads appear in addition to GitHub's automatically generated source archives.
 
 Pushing a matching version tag creates and publishes a release automatically after both builds succeed, if a release does not already exist. If you already published a release, the workflow uploads the missing assets to that release without overwriting existing assets. Duplicate queued runs for the same tag are serialized and skip the build when both named assets exist.
 
@@ -63,7 +85,7 @@ uvicorn backend.main:app --host 127.0.0.1 --port 8000
 
 Open http://127.0.0.1:8000 in a browser. The same FastAPI service hosts the Flet client at `/`, game endpoints under `/api/`, API documentation at `/docs`, and health at `/health`. Keep port 8000 for this local command; on Render the supplied PORT environment variable is used. This is a dynamic server-hosted Flet web app (not a static offline PWA).
 
-To test multiplayer: open the app from two browser profiles, use **Online → Create**, copy the eight-character room code shown below the board, then **Online → Join** on the other profile. Creator plays White. Alternatively choose Find match in both sessions; the server pairs available casual public rooms. Native apps use **Online** and the **Hosted API URL** field with the same service's HTTPS base URL. Localhost HTTP is supported on desktop for development. On Android use the public HTTPS URL; emulator/device localhost is not the development computer.
+To test multiplayer: open the app from two browser profiles, tap the **Menu** icon to reveal navigation, then use **Online → Create**, copy the eight-character room code shown below the board, then **Online → Join** on the other profile. Creator plays White. Alternatively choose Find match in both sessions; the server pairs available casual public rooms. Native apps show the navigation via the **Menu** icon, then use **Online** and the **Hosted API URL** field with the same service's HTTPS base URL. Localhost HTTP is supported on desktop for development. On Android use the public HTTPS URL; emulator/device localhost is not the development computer.
 
 Online rooms enforce turn ownership, legal moves, two seats, private random bearer tokens, stale-position checks and resignation/draws. The Flet client polls every second while in a room and retries temporary connection failures; the backend also exposes authenticated WebSocket change notifications. Flet session reconnection retains room credentials while its session lives; a full browser refresh/new native session may lose credentials. There is no cloud identity or durable game recovery. Rooms are held in server memory, expire six hours after the last game action, and are lost on restart. Do not run multiple workers or instances.
 

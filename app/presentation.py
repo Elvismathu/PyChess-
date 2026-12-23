@@ -12,6 +12,23 @@ def layout_metrics(page_width, page_height):
     size=max(192,(min(640,room)//8)*8)
     return size,panel if wide else size+16,wide
 
+def focus_layout_metrics(page_width, page_height):
+    """Board interior, information rail width, and landscape focus flag.
+
+    Keep a whole board visible whenever practical. Short landscape windows
+    place the essential player/status controls beside it, not above/below it.
+    Very small windows remain scrollable rather than clipping the board.
+    """
+    width=max(208,int(page_width or 1050)-32)
+    height=max(0,int(page_height or 820)-32)
+    side=width>=540 and width>=height+80
+    rail=224 if side else 0
+    room=width-16-(rail+16 if side else 0)
+    height_room=height-16 if side else height-250
+    size=max(192,(min(room,max(192,height_room),1024)//8)*8)
+    return size,rail,side
+
+
 def capture_counts(board):
     """Derive captured piece types from legal move history, including en passant."""
     counts={chess.WHITE:[],chess.BLACK:[]}
