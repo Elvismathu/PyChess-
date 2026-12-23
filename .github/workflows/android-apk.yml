@@ -59,7 +59,7 @@ jobs:
           print("PyChess custom icon verified: assets/icon.png (1024x1024)")
 
       - name: Build Android APK
-        run: flet build apk --project pychess_studio --build-version 5.1.5 --build-number ${{ github.run_number }} --no-rich-output
+        run: flet build apk --project pychess_studio --build-version 5.1.6 --build-number ${{ github.run_number }} --no-rich-output
 
       - name: Verify APK exists
         shell: bash

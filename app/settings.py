@@ -1,6 +1,6 @@
 import os
 APP_NAME="PyChess Studio"
-VERSION="5.1.5"
+VERSION="5.1.6"
 API_URL=os.getenv("PYCHESS_API_URL","http://127.0.0.1:8000")
 BG="#101619"
 PANEL="#192226"
