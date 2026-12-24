@@ -55,11 +55,11 @@ jobs:
               raise SystemExit(f"Expected a 1024x1024 8-bit icon PNG, got {width}x{height}, {depth}-bit.")
           for platform in ("windows", "android", "web"):
               if list(path.parent.glob(f"icon_{platform}.*")):
-                  raise SystemExit(f"Remove the unexpected icon_{platform} override to use the custom PyChess icon.")
-          print("PyChess custom icon verified: assets/icon.png (1024x1024)")
+                  raise SystemExit(f"Remove the unexpected icon_{platform} override to use the custom Crown64 icon.")
+          print("Crown64 custom icon verified: assets/icon.png (1024x1024)")
 
       - name: Build Android APK
-        run: flet build apk --project pychess_studio --build-version 5.1.6 --build-number ${{ github.run_number }} --no-rich-output
+        run: flet build apk --project crown64 --build-version 5.2.0 --build-number ${{ github.run_number }} --no-rich-output
 
       - name: Verify APK exists
         shell: bash
@@ -71,7 +71,7 @@ jobs:
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: PyChess-Studio-Android
+          name: Crown64-Android
           path: build/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14

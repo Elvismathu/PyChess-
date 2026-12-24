@@ -4,13 +4,14 @@ import asyncio, hashlib, os, secrets, time
 from pathlib import Path
 from dataclasses import dataclass, field
 import chess
-from fastapi import HTTPException, Header, WebSocket, WebSocketDisconnect
+from fastapi import HTTPException, Header, WebSocket, WebSocketDisconnect, Request
+from fastapi.responses import Response
 import flet.fastapi as flet_api
 from pydantic import BaseModel, Field
 from app.game import ChessGame
-from app.settings import VERSION
+from app.settings import APP_NAME, VERSION
 
-app = flet_api.FastAPI(title="PyChess Studio API",version=VERSION)
+app = flet_api.FastAPI(title=f"{APP_NAME} API",version=VERSION)
 @dataclass
 class Room:
     code: str
@@ -131,11 +132,75 @@ async def room_socket(ws:WebSocket,code:str):
     finally:
         if r: r.clients.discard(ws)
 
+# Private, bounded one-time browser sound import. No public storage or user paths.
+from app.sound import UploadInbox, SoundMedia, MAX_CUSTOM_BYTES
+sound_uploads = UploadInbox()
+sound_media = SoundMedia()
+
+@app.put("/api/sound-upload/{token}")
+async def upload_custom_sound(token: str, request: Request):
+    if not sound_uploads.begin(token):
+        raise HTTPException(404,"Upload expired or unavailable")
+    completed=False
+    try:
+        async def collect():
+            raw=bytearray()
+            async for chunk in request.stream():
+                if len(raw)+len(chunk)>MAX_CUSTOM_BYTES:
+                    raise HTTPException(413,"WAV file exceeds 512 KB")
+                raw.extend(chunk)
+            return bytes(raw)
+        try:
+            raw=await asyncio.wait_for(collect(),15)
+            completed=sound_uploads.finish(token,raw)
+        except asyncio.TimeoutError:
+            raise HTTPException(408,"Upload timed out")
+        except ValueError as err:
+            raise HTTPException(422,str(err))
+        if not completed:
+            raise HTTPException(410,"Upload expired")
+        return {"ok":True}
+    finally:
+        if not completed:sound_uploads.cancel(token)
+
+@app.get("/api/sound-media/{token}.wav")
+async def custom_sound_media(token: str, request: Request):
+    raw = sound_media.get(token)
+    if raw is None:
+        raise HTTPException(404, "Sound unavailable")
+    # Short files are returned from memory. Range responses also support
+    # browser media players which request only part of the sound (e.g. Safari).
+    headers = {"Cache-Control": "private, no-store", "Accept-Ranges": "bytes",
+               "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff"}
+    size = len(raw)
+    value = request.headers.get("range")
+    if value:
+        try:
+            unit, span = value.split("=", 1)
+            left, right = span.split("-", 1)
+            if unit != "bytes" or not (left or right):
+                raise ValueError
+            if left:
+                start, end = int(left), min(int(right), size - 1) if right else size - 1
+            else:
+                suffix = int(right)
+                if suffix <= 0:
+                    raise ValueError
+                start, end = max(0, size - suffix), size - 1
+            if not 0 <= start <= end < size:
+                raise ValueError
+        except ValueError:
+            headers["Content-Range"] = f"bytes */{size}"
+            return Response(status_code=416, headers=headers)
+        headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+        return Response(raw[start:end + 1], status_code=206, media_type="audio/wav", headers=headers)
+    return Response(raw, media_type="audio/wav", headers=headers)
+
 # Mount after the API endpoints so /api and /health stay accessible.
 from app.ui import main
 async def web_main(page):
     # Browser UI runs on this server. Restrict API endpoint to loopback to
     # prevent arbitrary server-side requests through a client-supplied URL.
-    await main(page, fixed_api=f"http://127.0.0.1:{os.getenv('PORT','8000')}")
+    await main(page, fixed_api=f"http://127.0.0.1:{os.getenv('PORT','8000')}", upload_inbox=sound_uploads, sound_media=sound_media)
 app.mount("/",flet_api.app(web_main,assets_dir=str(Path(__file__).resolve().parents[1]/"assets"),
-                           app_name="PyChess Studio",app_short_name="PyChess"))
+                           app_name=APP_NAME,app_short_name=APP_NAME))

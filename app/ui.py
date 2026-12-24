@@ -9,6 +9,8 @@ from .ai import analyze, LEVELS
 from .online import RoomClient
 from .puzzles import PUZZLES, solves
 from .presentation import layout_metrics, focus_layout_metrics, capture_counts, piece_path, history_rows
+from .sound import (SoundBank, SoundPreferences, SOUNDS, RESULT_SOUND, move_sound,
+                    read_native_wav, MAX_CUSTOM_BYTES)
 
 def txt(value,size=14,color=TEXT,bold=False,**kwargs):
     return ft.Text(value,size=size,color=color,weight=ft.FontWeight.W_600 if bold else None,**kwargs)
@@ -25,11 +27,14 @@ def card(content, **kwargs):
     return ft.Container(content=content,bgcolor=PANEL,border_radius=14,
                         border=ft.border.all(1,BORDER),padding=14,**kwargs)
 
-class Studio:
-    def __init__(self,page,fixed_api=None):
+class Crown64App:
+    def __init__(self,page,fixed_api=None,upload_inbox=None,sound_media=None):
         self.page=page; self.fixed_api=fixed_api
+        self.upload_inbox=upload_inbox
+        self.sound=SoundBank(page,sound_media)
+        self.sound_picker=ft.FilePicker()
         self.game=ChessGame(); self.mode="Computer"; self.human=chess.WHITE
-        self.theme="Studio"; self.piece_style="Studio 3D"
+        self.theme="Crown"; self.piece_style="Crown 3D"
         self.difficulty="Medium"; self.coords=True; self.motion=True
         self.flip=False; self.selection=None; self.hint=None; self.epoch=0
         self.busy=False; self.room=None; self.room_data=None; self.room_busy=False
@@ -117,9 +122,9 @@ class Studio:
               for label,handler in [("Online",self.online_dialog),("Academy",self.academy),
               ("Profile",self.profile_dialog),("Settings",self.settings_dialog)]]
         self.nav=ft.Row(self.nav_buttons,spacing=6,alignment=ft.MainAxisAlignment.END)
-        self.brand=ft.Row([ft.Container(ft.Image(src="icon.png",width=41,height=41,
+        self.brand=ft.Row([ft.Container(ft.Image(src="icons/icon-192.png",width=41,height=41,
                     fit=ft.ImageFit.CONTAIN),bgcolor=PANEL,border=ft.border.all(1,BORDER),border_radius=12,padding=2),
-                   ft.Column([txt("PyChess Studio",23,TEXT,True),txt("Chess • Play & practice",11,MUTED)],spacing=0)],spacing=10)
+                   ft.Column([txt(APP_NAME,23,TEXT,True),txt("Chess • Play & practice",11,MUTED)],spacing=0)],spacing=10)
         self.header=ft.Container()
         self.content=ft.Column([],spacing=14)
         self.wide_layout=None;self.header_wide=None
@@ -308,21 +313,29 @@ class Studio:
         self.epoch+=1; self.busy=False; self.selection=None; self.hint=None
     async def persist(self):
         try:
-            await self.page.client_storage.set_async("pychess.v5.prefs",json.dumps(
+            await self.page.client_storage.set_async(PREFS_KEY,json.dumps(
                 {"theme":self.theme,"piece_style":self.piece_style,"difficulty":self.difficulty,"coords":self.coords,"motion":self.motion,
-                 "profile":self.profile,"api_url":self.api_url if not self.fixed_api else ""}))
+                 "profile":self.profile,"api_url":self.api_url if not self.fixed_api else "", "sound":self.sound.prefs.as_dict()}))
         except Exception: pass
     async def load(self):
         try:
-            raw=await self.page.client_storage.get_async("pychess.v5.prefs")
+            raw=await self.page.client_storage.get_async(PREFS_KEY)
+            migrated=not raw
+            if migrated:
+                raw=await self.page.client_storage.get_async(LEGACY_PREFS_KEY)
             if raw:
-                d=json.loads(raw); self.theme=d.get("theme") if d.get("theme") in THEMES else "Studio"
-                self.piece_style=d.get("piece_style") if d.get("piece_style") in ("Studio 3D","Classic") else "Studio 3D"
+                d=json.loads(raw)
+                theme=d.get("theme"); theme="Crown" if theme=="Studio" else theme
+                pieces=d.get("piece_style"); pieces="Crown 3D" if pieces=="Studio 3D" else pieces
+                self.theme=theme if theme in THEMES else "Crown"
+                self.piece_style=pieces if pieces in ("Crown 3D","Classic") else "Crown 3D"
                 self.difficulty=d.get("difficulty") if d.get("difficulty") in LEVELS else "Medium"
                 self.coords=bool(d.get("coords",True)); self.motion=bool(d.get("motion",True))
                 if isinstance(d.get("profile"),dict): self.profile.update(d["profile"])
                 if not self.fixed_api and d.get("api_url"): self.api_url=d["api_url"]
+                self.sound.configure(SoundPreferences.from_dict(d.get("sound")))
                 self.refresh()
+                if migrated: await self.persist()
         except Exception: pass
     def dialog(self,title,controls,actions=None):
         d=ft.AlertDialog(modal=True,title=txt(title,21,TEXT,True),
@@ -351,6 +364,11 @@ class Studio:
         p=b.piece_at(sq)
         self.selection=sq if p and p.color==b.turn and sq!=self.selection else None
         self.hint=None;self.refresh()
+    def push_with_sound(self,m):
+        before=self.game.board.copy(stack=False)
+        self.game.push_uci(m.uci())
+        return move_sound(before,m,self.game.result())
+
     async def commit(self,m):
         if m not in self.game.board.legal_moves or self.game.result(): return
         self.selection=None;self.hint=None
@@ -359,10 +377,10 @@ class Studio:
         if self.puzzle:
             if not solves(self.game.board,m):
                 self.note="Not mate yet. Try another move."; self.refresh();return
-            self.game.push_uci(m.uci());self.puzzle_done=True
+            effect=self.push_with_sound(m);self.puzzle_done=True
             if self.puzzle[0] not in self.profile["solved"]: self.profile["solved"].append(self.puzzle[0])
-            self.note="Great move!"; self.refresh();await self.persist();return
-        self.game.push_uci(m.uci());self.note="";self.refresh();self.schedule_ai()
+            self.note="Great move!"; self.refresh();self.sound.play(effect);await self.persist();return
+        effect=self.push_with_sound(m);self.note="";self.refresh();self.sound.play(effect);self.schedule_ai()
     def schedule_ai(self):
         if self.mode=="Computer" and self.game.board.turn!=self.human and not self.game.result() and not self.busy:
             self.busy=True; self.refresh()
@@ -375,7 +393,8 @@ class Studio:
         if stamp!=self.epoch:return
         self.busy=False
         if result.move and result.move in self.game.board.legal_moves and not self.game.result():
-            self.game.push_uci(result.move.uci())
+            effect=self.push_with_sound(result.move)
+            self.sound.play(effect)
             self.note=f"{result.engine} · depth {result.depth} · {result.nodes:,} nodes"
         self.refresh()
     async def new_dialog(self,e):
@@ -387,18 +406,21 @@ class Studio:
             self.page.close(d);self.detach_room();self.invalidate()
             self.game=ChessGame();self.mode=mode.value;self.human=color.value=="White"
             self.flip=self.mode=="Computer" and not self.human;self.difficulty=level.value
-            self.puzzle=None;self.puzzle_done=False;self.note="";self.refresh();self.schedule_ai()
+            self.puzzle=None;self.puzzle_done=False;self.note="";self.refresh();self.sound.play("reset");self.schedule_ai()
         d.actions.append(btn("Start game",start,True));self.page.update()
     async def undo(self,e):
         if self.room or self.puzzle:return
         self.invalidate()
-        if self.game.undo() and self.mode=="Computer":
+        changed=self.game.undo()
+        if changed and self.mode=="Computer":
             if self.game.board.turn!=self.human and self.game.board.move_stack:self.game.undo()
-        self.note="";self.refresh();self.schedule_ai()
+        self.note="";self.refresh()
+        if changed:self.sound.play("reset")
+        self.schedule_ai()
     async def flip_board(self,e): self.flip=not self.flip;self.refresh()
     async def claim(self,e):
         if self.room: await self.room_action("claim");return
-        try: self.game.claim_draw();self.invalidate();self.refresh()
+        try: self.game.claim_draw();self.invalidate();self.refresh();self.sound.play("stalemate")
         except ValueError as err: self.note=str(err);self.refresh()
     async def resign(self,e):
         d=self.dialog("Resign game?",[txt("This ends the current game.")])
@@ -408,7 +430,7 @@ class Studio:
             self.invalidate()
             try: self.game.resign(self.human if self.mode=="Computer" else self.game.board.turn)
             except ValueError: return
-            self.refresh()
+            self.refresh();self.sound.play(RESULT_SOUND[self.game.result()])
         d.actions.append(btn("Resign",yes));self.page.update()
     async def analysis(self,e):
         if self.room or self.puzzle or self.busy or self.game.result(): return
@@ -443,11 +465,141 @@ class Studio:
         theme=ft.Dropdown(label="Board theme",value=self.theme,options=[ft.dropdown.Option(x) for x in THEMES])
         coords=ft.Checkbox(label="Show coordinates",value=self.coords)
         motion=ft.Checkbox(label="Animate square highlights",value=self.motion)
-        pieces=ft.Dropdown(label="Piece style",value=self.piece_style,options=[ft.dropdown.Option(x) for x in ("Studio 3D","Classic")])
-        d=self.dialog("Appearance",[theme,pieces,coords,motion])
+        pieces=ft.Dropdown(label="Piece style",value=self.piece_style,options=[ft.dropdown.Option(x) for x in ("Crown 3D","Classic")])
+        draft=SoundPreferences.from_dict(self.sound.prefs.as_dict())
+        enabled=ft.Switch(label="Sound effects",value=draft.enabled)
+        volume=ft.Slider(min=0,max=100,divisions=20,value=round(draft.volume*100),label="{value}%")
+        event_select=ft.Dropdown(label="Sound event",value="move",
+            options=[ft.dropdown.Option(key,text=label) for key,(label,_) in SOUNDS.items()])
+        filename=txt("Built-in sound",12,MUTED,max_lines=2)
+        message=txt("",12,MUTED,max_lines=3)
+        pending={"token":None,"name":None,"event":None}
+        d=None
+
+        def show_selection():
+            entry=draft.custom.get(event_select.value)
+            filename.value=entry["name"] if entry else "Built-in sound"
+            restore_button.disabled=not bool(entry)
+        def draft_values():
+            draft.enabled=bool(enabled.value)
+            draft.volume=float(volume.value)/100
+        def finish(message_text,color=MUTED):
+            if pending["token"] and self.upload_inbox:
+                self.upload_inbox.cancel(pending["token"])
+            pending.update(token=None,name=None,event=None)
+            choose_button.disabled=False
+            save_button.disabled=False
+            message.value=message_text;message.color=color
+            show_selection()
+            self.page.update()
+
+        async def pick(ev):
+            message.value="Choose a short PCM WAV file (up to 512 KB).";message.color=MUTED
+            choose_button.disabled=True;save_button.disabled=True
+            pending["event"]=event_select.value
+            self.page.update()
+            try:
+                self.sound_picker.pick_files(dialog_title="Choose a custom sound",
+                    file_type=ft.FilePickerFileType.CUSTOM,allowed_extensions=["wav"],allow_multiple=False)
+            except Exception:
+                finish("Could not open the file picker.",DANGER)
+
+        async def picked(ev):
+            if d is None or not d.open or pending["event"] is None:return
+            if not ev.files:
+                finish("No file selected.");return
+            f=ev.files[0]
+            if not f.name.lower().endswith(".wav") or f.size>MAX_CUSTOM_BYTES:
+                finish("Choose a WAV file up to 512 KB.",DANGER);return
+            pending["name"]=f.name
+            if self.upload_inbox is not None:
+                try:
+                    pending["token"]=self.upload_inbox.reserve()
+                    message.value="Importing sound…";self.page.update()
+                    self.sound_picker.upload([ft.FilePickerUploadFile(
+                        name=f.name,id=f.id,upload_url="/api/sound-upload/"+pending["token"])])
+                except Exception as err:
+                    finish(str(err)[:140],DANGER)
+                return
+            if getattr(self.page,"web",False) or not f.path:
+                finish("Use the hosted web app or a native app to import a file.",DANGER);return
+            try:
+                raw=await asyncio.to_thread(read_native_wav,f.path)
+                if not d.open:return
+                draft.set_custom(pending["event"],f.name,raw)
+                finish("Custom sound selected. Preview or Apply to save.",GREEN)
+            except (OSError,ValueError) as err:
+                finish(str(err)[:140],DANGER)
+
+        async def uploaded(ev):
+            token=pending["token"]
+            if not token or not d.open or ev.file_name!=pending["name"]:return
+            if ev.error:
+                finish("Upload failed. Check the WAV format and size.",DANGER);return
+            if ev.progress is None or ev.progress<1:return
+            raw=None
+            for _ in range(12):
+                if not d.open or pending["token"]!=token:return
+                raw=self.upload_inbox.consume(token)
+                if raw is not None:break
+                await asyncio.sleep(.1)
+            if raw is None:
+                finish("Upload incomplete or unsupported WAV file.",DANGER);return
+            try:
+                draft.set_custom(pending["event"],pending["name"],raw)
+                finish("Custom sound selected. Preview or Apply to save.",GREEN)
+            except ValueError as err:
+                finish(str(err),DANGER)
+
+        async def changed(ev):
+            show_selection();self.page.update()
+
+        async def clear(ev):
+            draft.custom.pop(event_select.value,None)
+            message.value="Built-in sound restored.";message.color=MUTED
+            show_selection();self.page.update()
+
+        async def preview(ev):
+            draft_values()
+            if draft.volume<=0:
+                message.value="Increase the volume to preview a sound.";message.color=MUTED
+                self.page.update();return
+            self.sound.preview(event_select.value,draft)
+            message.value="Preview requested. Check device volume if silent.";message.color=MUTED
+            self.page.update()
+
+        def cleanup():
+            if pending["token"] and self.upload_inbox:self.upload_inbox.cancel(pending["token"])
+            pending.update(token=None,name=None,event=None)
+            self.sound.stop_preview()
+            self.sound_picker.on_result=None;self.sound_picker.on_upload=None
+
+        async def close(ev):
+            cleanup();self.page.close(d);self.page.update()
+
         async def save(ev):
-            self.theme=theme.value;self.piece_style=pieces.value;self.coords=coords.value;self.motion=motion.value;self.page.close(d);self.refresh();await self.persist()
-        d.actions.append(btn("Apply",save,True));self.page.update()
+            draft_values()
+            cleanup()
+            self.theme=theme.value;self.piece_style=pieces.value;self.coords=coords.value;self.motion=motion.value
+            self.sound.configure(draft)
+            self.page.close(d);self.refresh();await self.persist()
+
+        self.sound_picker.on_result=picked;self.sound_picker.on_upload=uploaded
+        event_select.on_change=changed
+        choose_button=btn("Choose WAV",pick,icon=ft.Icons.UPLOAD_FILE)
+        restore_button=btn("Restore",clear)
+        save_button=btn("Apply",save,True)
+        show_selection()
+        d=self.dialog("Settings",[
+            txt("Appearance",15,TEXT,True),theme,pieces,coords,motion,
+            ft.Divider(color=BORDER),txt("Sound",15,TEXT,True),enabled,
+            txt("Volume",12,MUTED),volume,event_select,filename,
+            ft.Row([choose_button,restore_button],wrap=True),
+            btn("Test sound",preview,icon=ft.Icons.VOLUME_UP),
+            txt("Optional: replace any event with a short PCM WAV. Total custom audio: 512 KB.",11,MUTED),
+            message,
+        ],actions=[ft.TextButton("Close",on_click=close),save_button])
+        self.page.update()
     async def copy_pgn(self,e):
         self.dialog("Game PGN",[ft.TextField(value=self.game.pgn(),multiline=True,read_only=True,min_lines=6,max_lines=12,label="Select and copy")])
     async def import_dialog(self,e):
@@ -469,12 +621,23 @@ class Studio:
         if not self.room or data["code"]!=self.room.code or (not force and data["version"]<self.room.version):return
         changed=force or not self.room_data or data["version"]!=self.room.version
         self.room.version=data["version"];self.room_data=data
+        effect=None
         if changed:
+            old_moves=list(self.game.board.move_stack)
+            old_result=self.game.result()
             g=ChessGame.replay(data["moves"])
             if data["result"] and not g.result():g.adjudication=data["result"];g.reason=data["status"].split(" · ")[0]
+            if not force:
+                moves=list(g.board.move_stack)
+                if len(moves)>len(old_moves) and moves[:len(old_moves)]==old_moves:
+                    before=g.board.copy(stack=True);last=before.pop()
+                    effect=move_sound(before,last,g.result())
+                elif not old_result and g.result() in RESULT_SOUND:
+                    effect=RESULT_SOUND[g.result()]
             self.game=g;self.selection=None;self.hint=None
         if changed or self.note:
             self.note="";self.refresh()
+        if effect:self.sound.play(effect)
     async def poll_room(self,room):
         while self.room is room:
             await asyncio.sleep(1)
@@ -526,20 +689,23 @@ class Studio:
     async def disconnect(self,e):
         # Cancel polling but preserve in-session credentials for Flet reconnect.
         if self.poll_task:self.poll_task.cancel();self.poll_task=None
+    async def expired(self,e):
+        self.detach_room();self.sound.dispose()
     async def reconnect(self,e):
         if self.room and not self.poll_task:self.poll_task=self.page.run_task(self.poll_room,self.room)
     async def start(self):
         p=self.page;p.title=f"{APP_NAME} {VERSION}";p.theme_mode=ft.ThemeMode.DARK
         p.bgcolor=BG;p.padding=16;p.scroll=ft.ScrollMode.AUTO
         p.theme=ft.Theme(color_scheme_seed=GREEN,use_material3=True)
-        p.on_resized=self.resize;p.on_disconnect=self.disconnect;p.on_connect=self.reconnect
+        p.on_resized=self.resize;p.on_disconnect=self.disconnect;p.on_connect=self.reconnect;p.on_close=self.expired
         p.on_keyboard_event=self.keyboard
         p.horizontal_alignment=ft.CrossAxisAlignment.CENTER
         if self.desktop:
             p.window.on_event=self.window_event
             self.set_fullscreen(True)
+        self.sound.attach();p.overlay.append(self.sound_picker)
         self.layout(); p.add(self.root);self.refresh()
         p.run_task(self.load)
 
-async def main(page:ft.Page,fixed_api=None):
-    await Studio(page,fixed_api).start()
+async def main(page:ft.Page,fixed_api=None,upload_inbox=None,sound_media=None):
+    await Crown64App(page,fixed_api,upload_inbox,sound_media).start()

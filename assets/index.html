@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="/">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Crown64 — play chess, challenge the computer, and practice your tactics.">
+  <meta name="theme-color" content="#101719">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Crown64">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+  <title>Crown64</title>
+  <!-- Flet 0.28.3 runtime configuration; may be patched by the Flet server. -->
+  <meta name="flet-route-url-strategy" content="path">
+  <meta name="flet-web-pyodide" content="false">
+  <meta name="flet-websocket-endpoint-path" content="/ws">
+  <script>var webRenderer = "canvaskit"; var useColorEmoji = false;</script>
+  <!-- webRenderer -->
+  <!-- useColorEmoji -->
+  <!-- pyodideCode -->
+  <style>
+    body { position: fixed; inset: 0; margin: 0; padding: 0; overflow: hidden; background: #101719; }
+    #loading { display: grid; place-content: center; place-items: center; gap: 16px; height: 100%; width: 100%; color: #f5f1e8; font: 600 24px system-ui, sans-serif; }
+    #loading img { width: 100px; height: 100px; animation: pulse 1.2s ease-in-out infinite alternate; }
+    #loading.main_done img { opacity: 1; }
+    #loading.init_done { animation: fade .3s ease-in forwards; }
+    @keyframes pulse { from { transform: scale(.94); opacity: .72; } to { transform: scale(1); opacity: 1; } }
+    @keyframes fade { to { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { #loading, #loading img { animation: none !important; } }
+  </style>
+</head>
+<body>
+  <div id="loading" role="status" aria-label="Loading Crown64">
+    <img src="icons/loading-animation.png" alt="" />
+    <span>Crown64</span>
+  </div>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

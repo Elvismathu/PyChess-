@@ -57,8 +57,8 @@ jobs:
               raise SystemExit(f"Expected a 1024x1024 8-bit icon PNG, got {width}x{height}, {depth}-bit.")
           for platform in ("windows", "android", "web"):
               if list(path.parent.glob(f"icon_{platform}.*")):
-                  raise SystemExit(f"Remove the unexpected icon_{platform} override to use the custom PyChess icon.")
-          print("PyChess custom icon verified: assets/icon.png (1024x1024)")
+                  raise SystemExit(f"Remove the unexpected icon_{platform} override to use the custom Crown64 icon.")
+          print("Crown64 custom icon verified: assets/icon.png (1024x1024)")
 
       - name: Build Windows application
         shell: pwsh
@@ -71,7 +71,7 @@ jobs:
           # Fail early if Python's redirected output is not UTF-8.
           python -c "import sys; assert sys.flags.utf8_mode == 1; assert sys.stdout.encoding.lower() == 'utf-8'; print('UTF-8 check: \u25cf')"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          flet build windows --project pychess_studio --build-version 5.1.6 --build-number ${{ github.run_number }} --no-rich-output
+          flet build windows --project crown64 --build-version 5.2.0 --build-number ${{ github.run_number }} --no-rich-output
 
       - name: Verify executable exists
         shell: pwsh
@@ -83,7 +83,7 @@ jobs:
       - name: Upload complete portable Windows application
         uses: actions/upload-artifact@v4
         with:
-          name: PyChess-Studio-Windows
+          name: Crown64-Windows
           path: build/windows/
           if-no-files-found: error
           retention-days: 14

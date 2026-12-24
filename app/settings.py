@@ -1,7 +1,10 @@
 import os
-APP_NAME="PyChess Studio"
-VERSION="5.1.6"
-API_URL=os.getenv("PYCHESS_API_URL","http://127.0.0.1:8000")
+APP_NAME="Crown64"
+VERSION="5.2.0"
+# Keep old configured hosts working while preferring the new brand name.
+API_URL=os.getenv("CROWN64_API_URL") or os.getenv("PYCHESS_API_URL") or "http://127.0.0.1:8000"
+PREFS_KEY="crown64.v5.prefs"
+LEGACY_PREFS_KEY="pychess.v5.prefs"
 BG="#101619"
 PANEL="#192226"
 PANEL_ALT="#263136"
@@ -13,7 +16,7 @@ MUTED="#AEBFC1"
 BORDER="#344347"
 DANGER="#F29687"
 THEMES={
- "Studio":("#D1C8B6","#718F85"), "Walnut":("#E1C7A6","#A0795F"),
+ "Crown":("#D1C8B6","#718F85"), "Walnut":("#E1C7A6","#A0795F"),
  "Marble":("#DFE3E3","#8F9DA4"),
  "Green":("#EAEBC8","#779A58"), "Brown":("#EBD1A6","#A57550"),
  "Blue":("#E5E4C8","#3C5F87"), "Gray":("#C0C2C5","#686B70"),

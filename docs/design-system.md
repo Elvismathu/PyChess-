@@ -1,4 +1,4 @@
-# PyChess Studio — Studio 3D direction
+# Crown64 — Crown 3D direction
 
 The board is the primary object: chess needs recognizable silhouettes, exact square boundaries, immediate selection feedback and no decorative occlusion. The 5.1 visual direction is an editorial tabletop studio, with warm ivory, cool lacquer, muted sage stone and restrained brass. The existing Python/Flet client and FastAPI service are retained.
 

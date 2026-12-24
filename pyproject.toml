@@ -1,15 +1,16 @@
 [project]
-name = "pychess-studio"
-version = "5.1.6"
-description = "Cross-platform chess studio"
+name = "crown64"
+version = "5.2.0"
+description = "Crown64 — cross-platform chess game"
 requires-python = ">=3.10"
-dependencies = ["flet==0.28.3", "python-chess==1.999", "httpx==0.28.1"]
+dependencies = ["flet==0.28.3", "flet-audio==0.1.0", "python-chess==1.999", "httpx==0.28.1"]
 
 [tool.flet]
-org = "com.pychess"
-product = "PyChess Studio"
-company = "PyChess"
-copyright = "Copyright 2026 PyChess Development Team"
+org = "com.crown64"
+bundle_id = "com.crown64.crown64"
+product = "Crown64"
+company = "Crown64"
+copyright = "Copyright 2026 Crown64 Development Team"
 
 [tool.flet.app]
 path = "."

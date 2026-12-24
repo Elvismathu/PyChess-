@@ -95,8 +95,8 @@ def test_custom_icons_are_served_instead_of_flet_defaults():
             assert response.headers["content-type"].startswith("image/png")
             assert response.content == (ASSETS / name).read_bytes()
         manifest = client.get("/manifest.json").json()
-        assert manifest["name"] == "PyChess Studio"
-        assert manifest["short_name"] == "PyChess"
+        assert manifest["name"] == "Crown64"
+        assert manifest["short_name"] == "Crown64"
         assert manifest["theme_color"] == "#101719"
         assert manifest["background_color"] == "#101719"
         assert {entry["src"] for entry in manifest["icons"]} == {

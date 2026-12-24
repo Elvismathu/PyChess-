@@ -1,4 +1,4 @@
-"""Pre-build validation of the checked-in PyChess launcher and web icons."""
+"""Pre-build validation of the checked-in Crown64 launcher and web icons."""
 from pathlib import Path
 import struct
 
@@ -35,7 +35,7 @@ def validate_branding():
         matches = list(ASSETS.glob(prefix + ".*"))
         if matches:
             raise ValueError(f"Unexpected platform icon override: {matches}")
-    print("PyChess Studio branding: all 8 PNG files verified")
+    print("Crown64 branding: all 8 PNG files verified")
 
 
 if __name__ == "__main__":

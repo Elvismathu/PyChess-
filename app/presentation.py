@@ -44,7 +44,7 @@ def capture_counts(board):
     return counts
 
 def piece_path(piece,style):
-    folder="pieces_studio" if style=="Studio 3D" else "pieces"
+    folder="pieces_studio" if style=="Crown 3D" else "pieces"
     return f"{folder}/{'white' if piece.color else 'black'}_{chess.piece_name(piece.piece_type)}.png"
 
 def history_rows(board, san_history):

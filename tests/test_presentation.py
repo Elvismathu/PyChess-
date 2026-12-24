@@ -1,7 +1,7 @@
 from pathlib import Path
 import chess
 from app.presentation import capture_counts, layout_metrics, focus_layout_metrics, piece_path, history_rows
-from app.ui import Studio
+from app.ui import Crown64App
 from app.game import ChessGame
 
 class PageStub:
@@ -13,7 +13,7 @@ class PageStub:
 
 def test_responsive_metrics_and_control_tree():
     for width,height in ((320,640),(390,844),(768,1024),(1024,768),(1440,1000)):
-        studio=Studio(PageStub(width,height))
+        studio=Crown64App(PageStub(width,height))
         studio.focus_mode=False
         studio.layout()
         studio.refresh()
@@ -33,7 +33,7 @@ def test_responsive_metrics_and_control_tree():
         assert studio.cells[4][1].src=="pieces/black_king.png"
 
 def test_selection_capture_ring_and_flip():
-    studio=Studio(PageStub(390,844))
+    studio=Crown64App(PageStub(390,844))
     studio.layout()
     studio.game=ChessGame.replay(["e2e4","d7d5"])
     studio.selection=chess.E4
@@ -63,7 +63,7 @@ def test_history_respects_black_start_fen():
 
 def test_all_piece_assets_exist():
     root=Path(__file__).resolve().parents[1]/"assets"
-    for style in ("Studio 3D","Classic"):
+    for style in ("Crown 3D","Classic"):
         for color in chess.COLORS:
             for typ in chess.PIECE_TYPES:
                 path=root/piece_path(chess.Piece(typ,color),style)
@@ -73,7 +73,7 @@ def test_all_piece_assets_exist():
 def test_focus_layout_fills_screen_and_preserves_game():
     import asyncio
     for width,height in ((320,640),(390,844),(844,390),(768,1024),(1024,768),(1440,1000),(1920,1080)):
-        studio=Studio(PageStub(width,height))
+        studio=Crown64App(PageStub(width,height))
         studio.game=ChessGame.replay(["e2e4","e7e5"])
         studio.selection=chess.G1
         fen=studio.game.board.fen()
@@ -106,7 +106,7 @@ def test_desktop_fullscreen_controls_and_escape():
     page.web=False
     page.window=SimpleNamespace(full_screen=False)
     page.overlay=[]
-    studio=Studio(page)
+    studio=Crown64App(page)
     assert studio.desktop and studio.fullscreen_button.visible
     studio.set_fullscreen(True)
     assert page.window.full_screen
@@ -130,7 +130,7 @@ def test_web_and_android_do_not_call_desktop_window_api():
     for web,platform in ((True,ft.PagePlatform.WINDOWS),(False,ft.PagePlatform.ANDROID)):
         page=PageStub(390,844)
         page.web=web;page.platform=platform
-        studio=Studio(page)
+        studio=Crown64App(page)
         studio.set_fullscreen(True)
         assert not studio.desktop and not studio.fullscreen
         assert not studio.fullscreen_button.visible
@@ -139,7 +139,7 @@ def test_web_and_android_do_not_call_desktop_window_api():
 def test_focus_rotation_keeps_position_and_selection():
     import asyncio
     page=PageStub(390,844)
-    studio=Studio(page)
+    studio=Crown64App(page)
     studio.game=ChessGame.replay(["e2e4","e7e5"])
     studio.selection=chess.G1
     studio.layout();studio.refresh()

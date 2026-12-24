@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Existing tag to build and attach apps to (e.g. v5.1.6)'
+        description: 'Existing tag to build and attach apps to (e.g. v5.2.0)'
         required: true
         type: string
 
@@ -25,7 +25,7 @@ env:
 # A tag push and a release publication may both fire. Serialize by tag; the
 # preparation job skips the second run if both assets already exist.
 concurrency:
-  group: pychess-native-release-${{ github.event.release.tag_name || inputs.release_tag || github.ref_name }}
+  group: crown64-native-release-${{ github.event.release.tag_name || inputs.release_tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -67,7 +67,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Building tagged source $RELEASE_TAG at $(git rev-parse HEAD), app version $version"
           if names="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"; then
-            if grep -Fxq 'PyChess-Studio-Windows.zip' <<< "$names" && grep -Fxq 'PyChess-Studio-Android.apk' <<< "$names"; then
+            if grep -Fxq 'Crown64-Windows.zip' <<< "$names" && grep -Fxq 'Crown64-Android.apk' <<< "$names"; then
               echo "build_needed=false" >> "$GITHUB_OUTPUT"
               echo "Both native release assets already exist. Nothing to rebuild." >> "$GITHUB_STEP_SUMMARY"
               exit 0
@@ -144,8 +144,8 @@ jobs:
               raise SystemExit(f"Expected a 1024x1024 8-bit icon PNG, got {width}x{height}, {depth}-bit.")
           for platform in ("windows", "android", "web"):
               if list(path.parent.glob(f"icon_{platform}.*")):
-                  raise SystemExit(f"Remove the unexpected icon_{platform} override to use the custom PyChess icon.")
-          print("PyChess custom icon verified: assets/icon.png (1024x1024)")
+                  raise SystemExit(f"Remove the unexpected icon_{platform} override to use the custom Crown64 icon.")
+          print("Crown64 custom icon verified: assets/icon.png (1024x1024)")
 
       - name: Build Windows application
         shell: pwsh
@@ -157,7 +157,7 @@ jobs:
           $OutputEncoding = $utf8
           python -c "import sys; assert sys.flags.utf8_mode == 1; assert sys.stdout.encoding.lower() == 'utf-8'; print('UTF-8 check: \u25cf')"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          flet build windows --project pychess_studio --build-version "$env:BUILD_VERSION" --build-number "$env:GITHUB_RUN_NUMBER" --no-rich-output
+          flet build windows --project crown64 --build-version "$env:BUILD_VERSION" --build-number "$env:GITHUB_RUN_NUMBER" --no-rich-output
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify and zip the entire Windows application
@@ -165,14 +165,14 @@ jobs:
         run: |
           $exe = Get-ChildItem -Path build/windows -Filter *.exe -File -Recurse
           if (-not $exe) { throw "No Windows executable was generated." }
-          python -c "from pathlib import Path; import shutil, zipfile; Path('release').mkdir(exist_ok=True); p=shutil.make_archive('release/PyChess-Studio-Windows','zip','build/windows'); z=zipfile.ZipFile(p); assert z.testzip() is None; assert any(n.lower().endswith('.exe') for n in z.namelist()); assert any(n.lower().endswith('.dll') for n in z.namelist()); z.close(); print(p)"
+          python -c "from pathlib import Path; import shutil, zipfile; Path('release').mkdir(exist_ok=True); p=shutil.make_archive('release/Crown64-Windows','zip','build/windows'); z=zipfile.ZipFile(p); assert z.testzip() is None; assert any(n.lower().endswith('.exe') for n in z.namelist()); assert any(n.lower().endswith('.dll') for n in z.namelist()); z.close(); print(p)"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload Windows ZIP for publishing
         uses: actions/upload-artifact@v4
         with:
           name: release-windows
-          path: release/PyChess-Studio-Windows.zip
+          path: release/Crown64-Windows.zip
           if-no-files-found: error
           retention-days: 14
 
@@ -221,11 +221,11 @@ jobs:
               raise SystemExit(f"Expected a 1024x1024 8-bit icon PNG, got {width}x{height}, {depth}-bit.")
           for platform in ("windows", "android", "web"):
               if list(path.parent.glob(f"icon_{platform}.*")):
-                  raise SystemExit(f"Remove the unexpected icon_{platform} override to use the custom PyChess icon.")
-          print("PyChess custom icon verified: assets/icon.png (1024x1024)")
+                  raise SystemExit(f"Remove the unexpected icon_{platform} override to use the custom Crown64 icon.")
+          print("Crown64 custom icon verified: assets/icon.png (1024x1024)")
 
       - name: Build Android APK
-        run: flet build apk --project pychess_studio --build-version "$BUILD_VERSION" --build-number "$GITHUB_RUN_NUMBER" --no-rich-output
+        run: flet build apk --project crown64 --build-version "$BUILD_VERSION" --build-number "$GITHUB_RUN_NUMBER" --no-rich-output
 
       - name: Verify and name the Android APK
         shell: bash
@@ -243,7 +243,7 @@ jobs:
               raise SystemExit(f"Expected a single universal APK, found: {candidates}")
           with zipfile.ZipFile(source) as apk:
               assert apk.testzip() is None and "AndroidManifest.xml" in apk.namelist()
-          target = Path("release/PyChess-Studio-Android.apk")
+          target = Path("release/Crown64-Android.apk")
           target.parent.mkdir(exist_ok=True)
           shutil.copy2(source, target)
           print(f"APK: {target} ({target.stat().st_size:,} bytes)")
@@ -253,7 +253,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: release-android
-          path: release/PyChess-Studio-Android.apk
+          path: release/Crown64-Android.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -284,8 +284,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          windows="release/PyChess-Studio-Windows.zip"
-          android="release/PyChess-Studio-Android.apk"
+          windows="release/Crown64-Windows.zip"
+          android="release/Crown64-Android.apk"
           test -s "$windows"
           test -s "$android"
           if names="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"; then
@@ -303,7 +303,7 @@ jobs:
             gh release create "$RELEASE_TAG" "$windows" "$android" "${options[@]}" --repo "$GITHUB_REPOSITORY"
           fi
           names="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
-          grep -Fxq 'PyChess-Studio-Windows.zip' <<< "$names"
-          grep -Fxq 'PyChess-Studio-Android.apk' <<< "$names"
+          grep -Fxq 'Crown64-Windows.zip' <<< "$names"
+          grep -Fxq 'Crown64-Android.apk' <<< "$names"
           url="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url --jq '.url')"
-          printf '### Native release assets published\n\n[Open release Assets](%s)\n\n- PyChess-Studio-Windows.zip\n- PyChess-Studio-Android.apk\n' "$url" >> "$GITHUB_STEP_SUMMARY"
+          printf '### Native release assets published\n\n[Open release Assets](%s)\n\n- Crown64-Windows.zip\n- Crown64-Android.apk\n' "$url" >> "$GITHUB_STEP_SUMMARY"

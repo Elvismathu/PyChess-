@@ -1,33 +1,57 @@
-# PyChess Studio 5.1.6 — Complete Project
+# Crown64 v5.2.0 — Play chess
 
-A rebuilt chess application with a Python Flet interface, python-chess rules, and a FastAPI server. Desktop, Android and hosted browser clients use the same Python gameplay code. Original PyChess Pygame source and artwork are preserved under `legacy/original-pygame/`; the artwork is reused in the new interface. No hand-written JavaScript, Electron or Capacitor is required for this release. Flet itself uses Flutter and platform-native runtimes.
+A rebuilt chess application with a Python Flet interface, python-chess rules, and a FastAPI server. Desktop, Android and hosted browser clients use the same Python gameplay code. Original PyChess Pygame source and artwork are preserved under `legacy/original-pygame/`; the artwork is reused in the new interface. The shared application logic and UI are Python; the hosted entry HTML includes only Flet bootstrap configuration, with no Electron or Capacitor required. Flet itself uses Flutter and platform-native runtimes.
+
+## 5.2.0 — Crown64 rebrand
+
+Crown64 is the new name of this project, previously called PyChess Studio. The cross-platform Python + Flet + FastAPI architecture, fullscreen focus mode, chess features, custom sound settings, original project assets, and existing MIT license remain intact.
+
+- New Crown64 product title, launcher artwork, browser tab title, favicon, installable web app manifest, and default Crown board/Crown 3D pieces.
+- Python project `crown64`, Flet organization `com.crown64`, build project `crown64`; the new Android application ID is `com.crown64.crown64`. This is a separate app from the old Android ID, not an in-place upgrade. Install and test the new app before removing the old app. Existing settings and profiles cannot automatically transfer between separate native app sandboxes. No commercial trademark or app-store clearance is implied by the name or this package ID.
+- Keep your existing GitHub repository if desired (renaming it is optional). Commit the complete project and create a fresh `v5.2.0` tag; the release workflow will publish `Crown64-Windows.zip` and `Crown64-Android.apk` under that tag.
+- The new Render Blueprint service name is `crown64`. If you already have a deployed service, simply update its source/build/start commands in your existing Render service to keep its current URL; do not create a second service unnecessarily. Use the actual assigned HTTPS URL in the native app's online-play dialog. `CROWN64_API_URL` is the preferred environment variable; `PYCHESS_API_URL` remains a compatibility fallback.
+- New preference storage key `crown64.v5.prefs`. On the same browser origin (or other client storage that remains accessible), Crown64 reads the old preference key once and migrates the theme, piece style, volume, custom sounds and profile. Existing preferences under the old key are not deleted. A new web origin, Android app ID or cleared browser storage cannot access the previous preferences.
+
+## 5.1.7 — sound effects and custom sounds
+
+The original game WAV files are now connected to the shared Flet interface using the version-pinned `flet-audio` extension. Sound is on by default at 80% volume, with effects for moves, captures, checks, new games/undo, wins and draws. AI, local, puzzle and online moves use the same effect selection; a check or result takes priority over a capture sound.
+
+**Show menus → Settings → Sound**
+
+- Switch game sound effects on or off and adjust the volume.
+- Select the event you want to customize. Choose WAV lets you import your own short uncompressed 8-bit or 16-bit PCM WAV (mono/stereo, 8–48 kHz, at most 8 seconds). Custom audio has a combined 512 KB limit.
+- Test sound previews the currently selected built-in or imported effect, even when game sound is muted. Restore returns the selected event to its built-in effect. Apply saves your sound choices on that device/browser. Close discards unapplied changes.
+- Browser imports use one-time, expiring upload tokens and in-memory validation. Playback uses a short, unguessable media capability URL that is removed when its player is discarded or expires; the server does not write imported sound to public disk assets. The saved custom WAV is retained in that browser's preferences. Browser storage can be cleared by the user or by browser policy. Browser audio requires an initial user interaction; if silent, click Test sound and verify that the tab/device is not muted. 
+- On Windows and Android, the existing GitHub Actions builds now include the pinned audio extension and bundled sounds. Unzip the entire Windows release rather than copying the EXE alone. On Linux when running directly with Python, use the full (not light) Flet desktop runtime for audio.
+
+Create a new `v5.2.0` release after pushing all project files to include this sound implementation in the native build artifacts. Render continues to use `requirements-server.txt`, which now includes the same audio extension.
 
 ## 5.1.6 — complete distribution
 
 This archive includes the complete corrected project, all four GitHub Actions workflows, the 1024x1024 custom application icon at `assets/icon.png`, and all companion web icons.
 
-Extract the ZIP and copy **all** of its contents into your repository root. Do not upload the ZIP itself or place its contents under an extra nested folder. If using Git locally, stage and commit the files, then verify `git ls-files assets/icon.png .github/workflows/` lists the icon and the workflows. Push the commit and create the new release tag `v5.1.6` on that commit. The source archive has been checked for those files; a live runner only sees files actually committed to GitHub.
+Extract the ZIP and copy **all** of its contents into your repository root. Do not upload the ZIP itself or place its contents under an extra nested folder. If using Git locally, stage and commit the files, then verify `git ls-files assets/icon.png .github/workflows/` lists the icon and the workflows. Push the commit and create the new release tag `v5.2.0` on that commit. The source archive has been checked for those files; a live runner only sees files actually committed to GitHub.
 
 ## 5.1.5 — branding workflow fix
 
 Fixes a Windows/Android build failure when a GitHub checkout does not contain `tools/check_branding.py`. The three native workflows now validate `assets/icon.png` directly with Actions' built-in Python shell, without depending on an auxiliary script or installing an extra package. The regression tests also no longer import the optional `tools/` directory.
 
-When updating an existing repository, extract and commit the full project contents at the repository root, including every asset, test, and the hidden `.github/` folder. Create a **new** tag `v5.1.6` on that commit; rerunning an old tag will still use its old workflow/source. Missing or incorrectly sized icon files still fail with a clear message rather than accidentally shipping the default Flet icon.
+When updating an existing repository, extract and commit the full project contents at the repository root, including every asset, test, and the hidden `.github/` folder. Create a **new** tag `v5.2.0` on that commit; rerunning an old tag will still use its old workflow/source. Missing or incorrectly sized icon files still fail with a clear message rather than accidentally shipping the default Flet icon.
 
 ## 5.1.4 — custom launcher and web icon
 
-The new original PyChess knight branding is already included in the project.
+The original launcher integration has been retained with the new Crown64 artwork.
 
 - `assets/icon.png` is the 1024×1024 transparent master image used by the pinned Flet 0.28.3 build process for Windows and Android. The native build generates the platform launcher/executable resources; no icon upload or manual conversion is needed on GitHub.
 - Android adaptive launcher icons use the dark background specified in `pyproject.toml`. Android launchers may apply different icon masks.
 - The hosted web version serves its own favicon, regular/maskable launcher images, Apple touch icon, manifest and loading logo. The in-app header also uses the custom icon.
 - Both manual build workflows and the tag-triggered release workflow validate the branding assets before building. The Python regression suite checks that Flet selects the custom image for each platform and that the hosted app serves the branded images instead of Flet's default images.
 
-Push the entire project including `assets/` and the hidden `.github/` directory, then create the new tag `v5.1.6`. An older tag or a release that already has both application assets will not be rebuilt with the new image. Browser and OS icon caches may retain an old icon until the browser cache is refreshed or the new native app is installed.
+Push the entire project including `assets/` and the hidden `.github/` directory, then create the new tag `v5.2.0`. An older tag or a release that already has both application assets will not be rebuilt with the new image. Browser and OS icon caches may retain an old icon until the browser cache is refreshed or the new native app is installed.
 
 ## 5.1.3 — fullscreen and hidden menus
 
-PyChess starts with the chessboard in focus mode. Navigation, move history, match actions, settings and PGN tools are hidden until requested.
+Crown64 starts with the chessboard in focus mode. Navigation, move history, match actions, settings and PGN tools are hidden until requested.
 
 - **Menu icon:** show or hide all existing navigation and match controls without interrupting the current game. Essential turn information, player cards and important room/game feedback remain visible.
 - **Windows / desktop:** the native window starts fullscreen. Click the fullscreen icon or press **F11** to toggle native fullscreen independently of the menu layout. Press **Escape** to leave fullscreen and reveal the menus, except while a game dialog is open.
@@ -40,13 +64,13 @@ All existing game modes, 3D and Classic pieces, themes, PGN tools, AI, online ro
 
 Previously the two standalone build jobs only uploaded temporary GitHub Actions artifacts. Creating a GitHub release did not attach executable downloads. The new `.github/workflows/release-apps.yml` workflow builds from the exact tagged commit, runs regression tests, builds Windows and Android in parallel and attaches the two binary downloads to the matching GitHub Release:
 
-- `PyChess-Studio-Windows.zip` — extract the complete folder before running the EXE; not an installer.
-- `PyChess-Studio-Android.apk` — testing APK, not a privately signed Play Store release.
+- `Crown64-Windows.zip` — extract the complete folder before running the EXE; not an installer.
+- `Crown64-Android.apk` — testing APK, not a privately signed Play Store release.
 
 ### Publish a new release
 
 1. Commit this project (including the hidden `.github/workflows/release-apps.yml`) to your repository's default branch.
-2. Create and push a version tag such as `v5.1.6` on that corrected commit. Alternatively publish a GitHub Release from the corrected tag in the GitHub UI.
+2. Create and push a version tag such as `v5.2.0` on that corrected commit. Alternatively publish a GitHub Release from the corrected tag in the GitHub UI.
 3. Open **Actions → Build and Publish Release Apps** and wait until the tests, both build jobs and **Attach apps to GitHub Release** succeed.
 4. Open **Releases → v5.1.6 → Assets**. The two application downloads appear in addition to GitHub's automatically generated source archives.
 
@@ -67,7 +91,7 @@ For an existing repository, replacing `requirements-server.txt` with the supplie
 ## What's new in 5.1
 
 - Original 3D-rendered ivory and midnight lacquer pieces, authored with Blender and included as transparent PNGs; no Blender or live 3D engine is required on the device.
-- Refined premium dark interface, layered board frame, 3 new board palettes (Studio, Walnut and Marble), 16 board themes total and the Classic piece set remains available in Settings.
+- Refined premium dark interface, layered board frame, 3 new board palettes (Crown, Walnut and Marble), 16 board themes total and the Classic piece set remains available in Settings.
 - Responsive board and match panel, active-turn player indicators, accurate captured-piece counts, separate quiet-move dots and capture rings, and compact move history with correct numbering for custom PGN positions.
 - Stable Python + Flet + FastAPI architecture and independent Windows/Android GitHub Actions workflows. Render configuration is retained.
 
@@ -136,7 +160,7 @@ Check `build/apk/` for the APK and test on a device. For Play Store release use 
 
 ### Build both apps using GitHub Actions (no local Flutter installation required)
 
-The ZIP contains the repository files directly at its root, including the hidden `.github/workflows/` folder. Use a new GitHub repository or update your existing PyChess repository.
+The ZIP contains the repository files directly at its root, including the hidden `.github/workflows/` folder. Use a new GitHub repository or update your existing repository.
 
 1. Extract the ZIP. Upload the **contents** (not the enclosing folder or ZIP file) to the root of your GitHub repository, on its default branch (usually `main`). Make sure the workflow files are present under `.github/workflows/`. If uploading through a browser omits the hidden folder, use Git or GitHub Desktop instead.
 2. Open your repository's **Actions** tab. If prompted, enable workflows.
@@ -146,8 +170,8 @@ The ZIP contains the repository files directly at its root, including the hidden
 
 | Workflow | Workflow file | Artifact |
 |---|---|---|
-| Build Windows Desktop | `.github/workflows/windows-desktop.yml` | `PyChess-Studio-Windows` |
-| Build Android APK | `.github/workflows/android-apk.yml` | `PyChess-Studio-Android` |
+| Build Windows Desktop | `.github/workflows/windows-desktop.yml` | `Crown64-Windows` |
+| Build Android APK | `.github/workflows/android-apk.yml` | `Crown64-Android` |
 | Build and Publish Release Apps | `.github/workflows/release-apps.yml` | Windows ZIP and Android APK attached to tagged GitHub Release |
 | Chess regression tests | `.github/workflows/test.yml` | Test results in run logs; runs on pushes and pull requests |
 
@@ -155,7 +179,7 @@ The ZIP contains the repository files directly at its root, including the hidden
 
 Download the Windows artifact, extract the entire archive, and launch the application EXE in that folder. Keep the accompanying data files and DLLs with it. Download and extract the Android artifact, then transfer the APK to a compatible Android device and install it for testing.
 
-These build jobs are intentionally manual, so ordinary code changes do not consume native-build minutes. Artifacts are retained for 14 days, subject to repository settings. The Android workflow does not use a private release signing key; Flet's default testing signature is not suitable for a Play Store release or guaranteed to persist across separate hosted runners. A release keystore and signed release process are needed for distribution and reliable upgrades. The Windows output is a portable application, not a signed installer.
+The two standalone build jobs are manual, while the release workflow builds tagged versions automatically; ordinary code changes do not consume native-build minutes. Artifacts are retained for 14 days, subject to repository settings. The Android workflow does not use a private release signing key; Flet's default testing signature is not suitable for a Play Store release or guaranteed to persist across separate hosted runners. A release keystore and signed release process are needed for distribution and reliable upgrades. The Windows output is a portable application, not a signed installer.
 
 The build workflows are configured and their YAML and archive inclusion have been checked, but neither native build has been executed on GitHub Actions here. Inspect the runner logs and test the actual output on Windows and Android before redistribution.
 
@@ -179,4 +203,4 @@ The initial 5.1 delivery passed 18 regression tests: game rules and PGN, AI and 
 
 ## Remaining work / limitations
 
-This is a tested development release, not a production-ready commercial multiplayer service. Full visual browser, Windows desktop, Android device, and live Render deployment tests have not been completed. No signed APK, EXE or installer is bundled. No cloud user registration, PostgreSQL, global leaderboard/Elo, durable games, timed matches, sound playback, drag-and-drop or full piece movement/capture animations are implemented. Original sound assets are retained for integration. Online rooms and matchmaking are casual/temporary and have no automated abuse prevention, account-based identity or anti-cheat. Stockfish requires a separately installed executable; it was not available for testing here. Review python-chess and Stockfish GPL licensing obligations before redistribution; the original project MIT license is preserved.
+This is a tested development release, not a production-ready commercial multiplayer service. The hosted browser UI has been smoke-tested locally; full cross-browser visual coverage, Windows desktop, Android device, and live Render deployment tests have not been completed. No signed APK, EXE or installer is bundled. No cloud user registration, PostgreSQL, global leaderboard/Elo, durable games, timed matches, drag-and-drop or full piece movement/capture animations are implemented. Sound playback and optional WAV import are implemented in v5.1.7 and retained here. Online rooms and matchmaking are casual/temporary and have no automated abuse prevention, account-based identity or anti-cheat. Stockfish requires a separately installed executable; it was not available for testing here. Review python-chess and Stockfish GPL licensing obligations before redistribution; the original project MIT license is preserved.
